@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>fanec — تسجيل الدخول أو فتح حساب جديد</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <header class="fb-auth-topbar">
+    <div class="topbar-center-brand">
+      <span class="logo-text">fanec</span>
+    </div>
+    <a href="{{ url_for('index') }}" class="btn-ghost">العودة للرئيسية</a>
+  </header>
+
+  <main class="fb-auth-shell">
+    <div>
+      <div class="fb-brand-badge centered-brand">
+        <div class="fennec-circle-frame">
+          <svg class="fennec-svg-logo" viewBox="0 0 80 80" aria-label="شعار فنك">
+            <defs>
+              <linearGradient id="heroDesertGold" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#f7da7c" />
+                <stop offset="55%" stop-color="#d4af37" />
+                <stop offset="100%" stop-color="#a85d28" />
+              </linearGradient>
+            </defs>
+            <polygon points="22,38 11,6 35,28" fill="url(#heroDesertGold)" stroke="#f5efe6" stroke-width="1.5" />
+            <polygon points="58,38 69,6 45,28" fill="url(#heroDesertGold)" stroke="#f5efe6" stroke-width="1.5" />
+            <polygon points="21,34 16,15 31,29" fill="#2c1c10" />
+            <polygon points="59,34 64,15 49,29" fill="#2c1c10" />
+            <path d="M18,44 Q40,24 62,44 Q64,62 40,71 Q16,62 18,44 Z" fill="url(#heroDesertGold)" stroke="#f5efe6" stroke-width="1.5" />
+            <path d="M24,52 Q40,45 56,52 Q54,67 40,70 Q26,67 24,52 Z" fill="#fff6e5" />
+            <ellipse cx="31" cy="46" rx="3.4" ry="4" fill="#16110c" />
+            <ellipse cx="49" cy="46" rx="3.4" ry="4" fill="#16110c" />
+            <circle cx="30" cy="45" r="1.2" fill="#ffffff" />
+            <circle cx="48" cy="45" r="1.2" fill="#ffffff" />
+            <polygon points="40,51 36.5,55.5 43.5,55.5" fill="#16110c" />
+            <path d="M35,58.5 Q40,62 45,58.5" fill="none" stroke="#16110c" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+        </div>
+      </div>
+      <p class="fb-brand-subtitle">
+        تواصل مع الأصدقاء، شارك يومياتك، انضم إلى المجموعات العامة والخاصة، واستمتع بتجربة اجتماعية بطابع الصحراء الذهبي الزجاجي.
+      </p>
+    </div>
+
+    <div class="glass-card fb-card">
+      <div class="tabs" role="tablist">
+        <button type="button" id="tabLoginBtn" class="tab active" data-auth-tab="login">تسجيل الدخول</button>
+        <button type="button" id="tabRegisterBtn" class="tab" data-auth-tab="register">فتح حساب جديد</button>
+      </div>
+
+      <!-- نموذج تسجيل الدخول -->
+      <form id="loginForm" class="auth-form active">
+        <div class="field">
+          <label for="loginEmail">البريد الإلكتروني أو الاسم</label>
+          <input type="text" id="loginEmail" placeholder="مثال: ahmed@fanec.app أو أحمد" required />
+        </div>
+        <div class="field">
+          <label for="loginPassword">كلمة المرور</label>
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+        </div>
+        <button type="submit" class="btn-gold">دخول إلى fanec</button>
+      </form>
+
+      <!-- نموذج فتح حساب جديد -->
+      <form id="registerForm" class="auth-form">
+        <div class="field">
+          <label for="regFullName">الاسم الكامل</label>
+          <input type="text" id="regFullName" placeholder="اكتب اسمك الكامل" required />
+        </div>
+        <div class="field">
+          <label for="regEmail">البريد الإلكتروني</label>
+          <input type="email" id="regEmail" placeholder="name@example.com" required />
+        </div>
+        <div class="field">
+          <label for="regPassword">كلمة المرور</label>
+          <input type="password" id="regPassword" placeholder="أنشئ كلمة مرور" required />
+        </div>
+        <button type="submit" id="submitRegisterBtn" class="btn-gold">إنشاء الحساب الآن</button>
+      </form>
+
+      <div id="loginStatus" class="login-status"></div>
+    </div>
+  </main>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const tabLoginBtn = document.getElementById("tabLoginBtn");
+      const tabRegisterBtn = document.getElementById("tabRegisterBtn");
+      const loginForm = document.getElementById("loginForm");
+      const registerForm = document.getElementById("registerForm");
+      const statusBox = document.getElementById("loginStatus");
+
+      function switchAuthTab(mode) {
+        const isReg = mode === "register";
+        tabLoginBtn.classList.toggle("active", !isReg);
+        tabRegisterBtn.classList.toggle("active", isReg);
+        loginForm.classList.toggle("active", !isReg);
+        registerForm.classList.toggle("active", isReg);
+        statusBox.textContent = "";
+      }
+
+      tabLoginBtn.addEventListener("click", () => switchAuthTab("login"));
+      tabRegisterBtn.addEventListener("click", () => switchAuthTab("register"));
+
+      loginForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const rawVal = (document.getElementById("loginEmail").value || "").trim();
+        if (!rawVal) {
+          statusBox.textContent = "يرجى إدخال البريد الإلكتروني أو الاسم.";
+          return;
+        }
+        const displayName = rawVal.includes("@") ? rawVal.split("@")[0] : rawVal;
+        localStorage.setItem("fanec_user_name", displayName);
+        if (rawVal.includes("@")) {
+          localStorage.setItem("fanec_user_email", rawVal);
+        }
+        statusBox.textContent = "تم تسجيل الدخول بنجاح، جاري التحويل...";
+        setTimeout(() => {
+          window.location.href = "/";
+        }, 350);
+      });
+
+      registerForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const fullName = (document.getElementById("regFullName").value || "").trim();
+        const email = (document.getElementById("regEmail").value || "").trim();
+        const password = (document.getElementById("regPassword").value || "").trim();
+
+        if (!fullName || !email || !password) {
+          statusBox.textContent = "يرجى تعبئة جميع الحقول المطلوبة لفتح الحساب.";
+          return;
+        }
+
+        localStorage.setItem("fanec_user_name", fullName);
+        localStorage.setItem("fanec_user_email", email);
+        statusBox.textContent = "تم إنشاء حسابك بنجاح، أهلاً بك في fanec...";
+        setTimeout(() => {
+          window.location.href = "/";
+        }, 400);
+      });
+    });
+  </script>
+</body>
+</html>

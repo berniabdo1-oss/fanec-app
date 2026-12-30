@@ -1,0 +1,23 @@
+# ملفات بايثون المؤقتة والبيئات الافتراضية
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+venv/
+.venv/
+
+# ملفات البيئة السرية وقواعد البيانات المحلية
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+*.sqlite3
+instance/
+
+# ملفات المحرر والنظام
+.DS_Store
+Thumbs.db
+*.log

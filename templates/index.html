@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>fanec — شبكة تواصل اجتماعي</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+</head>
+<body>
+  <!-- شريط علوي -->
+  <header class="topbar">
+    <div class="top-right">
+      <input type="text" id="searchInput" class="search-input" placeholder="ابحث في fanec..." />
+    </div>
+
+    <div class="topbar-center-brand">
+      <span class="logo-text">fanec</span>
+    </div>
+
+    <div class="top-actions">
+      <button type="button" id="topChatBtn" class="icon-circle-btn" title="الرسائل">💬</button>
+    </div>
+  </header>
+
+  <!-- الهيكل الرئيسي -->
+  <main class="layout">
+    <!-- العمود الجانبي الأيمن -->
+    <aside class="sidebar">
+      <div class="glass-card menu">
+        <button type="button" class="nav-link active" data-section="feed">الصفحة الرئيسية</button>
+        <button type="button" class="nav-link" data-section="profile">الملف الشخصي واليوميات</button>
+        <button type="button" class="nav-link" data-section="reels">الريلز</button>
+        <button type="button" class="nav-link" data-section="notifications">الإشعارات</button>
+        <button type="button" class="nav-link" data-section="chat">الرسائل</button>
+        <button type="button" class="nav-link" data-section="settings">الإعدادات</button>
+        <a href="{{ url_for('login') }}">تسجيل الدخول / حساب جديد</a>
+      </div>
+    </aside>
+
+    <!-- العمود الأوسط -->
+    <section class="center-column">
+      <!-- قسم الصفحة الرئيسية -->
+      <div id="feedSection">
+        <div id="storiesRow" class="stories-row"></div>
+
+        <div class="glass-card composer">
+          <div class="composer-top">
+            <div id="composerAvatar" class="avatar" title="الانتقال إلى الملف الشخصي" style="cursor:pointer;"></div>
+            <textarea id="postContent" placeholder="بماذا تفكر يا فنك؟ شارك منشوراً أو قصة أو فكرة..."></textarea>
+          </div>
+          <div id="mediaUrlRow" class="field hidden" style="margin-top:8px;">
+            <input type="url" id="postMediaUrl" placeholder="ضع رابط صورة أو فيديو (اختياري)" />
+          </div>
+          <div class="composer-bottom">
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <button type="button" id="toggleMediaBtn" class="btn-ghost">إرفاق وسائط</button>
+              <select id="postGroupSelect" class="composer-select">
+                <option value="">منشور عام</option>
+              </select>
+              <select id="postVisibilitySelect" class="composer-select">
+                <option value="public">العامة</option>
+                <option value="friends">الأصدقاء</option>
+              </select>
+            </div>
+            <button type="button" id="publishBtn" class="btn-gold">نشر</button>
+          </div>
+        </div>
+
+        <div id="postsList"></div>
+      </div>
+
+      <!-- قسم الريلز المتكامل -->
+      <div id="reelsSection" class="hidden">
+        <div class="glass-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+            <div>
+              <h2 style="margin:0;">ريلز fanec</h2>
+              <span class="time">شاهد المقاطع وتفاعل وعلّق وشارك أو أبلغ بضغطة واحدة</span>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button type="button" id="prevReelBtn" class="btn-ghost" style="padding:6px 10px;font-size:12px;">السابق</button>
+              <button type="button" id="nextReelBtn" class="btn-gold" style="padding:6px 10px;font-size:12px;">التالي</button>
+            </div>
+          </div>
+
+          <div id="reelsPlayerContainer"></div>
+        </div>
+      </div>
+
+      <!-- واجهة الإشعارات المخصصة -->
+      <div id="notificationsSection" class="hidden">
+        <div class="glass-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
+            <h2 style="margin:0;">الإشعارات</h2>
+            <button type="button" id="markAllReadBtn" class="btn-ghost" style="padding:5px 10px;font-size:12px;">تحديد الكل كمقروء</button>
+          </div>
+          <div id="notificationsPageList" class="notif-page-list"></div>
+        </div>
+      </div>
+
+      <!-- واجهة الدردشة / الرسائل المخصصة -->
+      <div id="chatSection" class="hidden">
+        <div class="glass-card">
+          <h2 style="margin-bottom:12px;">الرسائل والدردشة</h2>
+          <div id="chatPageContacts" class="chat-page-contacts"></div>
+
+          <div class="chat-page-thread-box">
+            <div class="chat-page-thread-header">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span id="chatPageAvatar" class="avatar mini"></span>
+                <strong id="chatPageWithName" style="font-size:14px;">اختر محادثة</strong>
+              </div>
+              <span id="chatPageStatus" class="time"></span>
+            </div>
+
+            <div id="chatPageMessages" class="chat-page-messages"></div>
+
+            <form id="chatPageForm" class="chat-input-area">
+              <input type="text" id="chatPageInput" placeholder="اكتب رسالتك هنا..." autocomplete="off" />
+              <button type="submit" class="btn-gold" style="padding:7px 14px;">إرسال</button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- قسم الملف الشخصي واليوميات -->
+      <div id="profileSection" class="hidden">
+        <div class="glass-card" style="padding:0;overflow:hidden;">
+          <div class="profile-cover">
+            <img id="profileCoverImg" src="" alt="صورة الغلاف" />
+            <label for="coverFileInput" class="icon-mini-btn cover-icon-btn" title="تغيير صورة الغلاف" aria-label="تغيير صورة الغلاف">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </label>
+            <input type="file" id="coverFileInput" accept="image/*" class="hidden" />
+          </div>
+
+          <div class="profile-avatar-row">
+            <div class="profile-avatar-frame-wrap">
+              <div id="profileAvatarBig" class="profile-avatar-big"></div>
+              <label for="avatarFileInput" class="icon-mini-btn avatar-edge-btn" title="تغيير الصورة الشخصية" aria-label="تغيير الصورة الشخصية">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+              </label>
+              <input type="file" id="avatarFileInput" accept="image/*" class="hidden" />
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;padding-bottom:6px;">
+              <button type="button" id="goSettingsBtn" class="btn-gold">إعدادات الحساب</button>
+            </div>
+          </div>
+
+          <div style="padding:12px 16px 16px;">
+            <h2 id="profileDisplayName">مستخدم fanec</h2>
+            <div class="bio-row">
+              <p id="profileBioText" class="bio-text"></p>
+              <button type="button" id="editBioIconBtn" class="icon-mini-btn bio-icon-btn" title="تعديل النبذة" aria-label="تعديل النبذة">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card profile-composer-bar">
+          <div class="avatar small" id="profileBarAvatar"></div>
+          <button type="button" id="openProfileComposerBtn" class="profile-composer-trigger">
+            شارك صورة أو ريل أو حالة في يومياتك...
+          </button>
+          <button type="button" id="openProfileComposerSideBtn" class="btn-gold" style="padding:8px 14px;">نشر</button>
+        </div>
+
+        <div class="profile-tabs">
+          <button type="button" class="profile-tab active" data-ptab="posts">اليوميات والمنشورات</button>
+          <button type="button" class="profile-tab" data-ptab="about">نبذة تعريفية</button>
+          <button type="button" class="profile-tab" data-ptab="photos">الصور والوسائط</button>
+          <button type="button" class="profile-tab" data-ptab="reels">ريلز</button>
+          <button type="button" class="profile-tab" data-ptab="friends">الأصدقاء</button>
+        </div>
+
+        <div id="profileTabContent"></div>
+      </div>
+
+      <!-- واجهة النشر الخاصة بالملف الشخصي -->
+      <div id="profileComposerView" class="hidden">
+        <div class="glass-card">
+          <div class="subview-topbar">
+            <button type="button" id="backFromProfileComposerBtn" class="btn-ghost">← رجوع للملف الشخصي</button>
+            <strong>إنشاء منشور في الملف الشخصي</strong>
+            <button type="button" id="submitProfileComposerBtn" class="btn-gold">نشر</button>
+          </div>
+
+          <div class="audience-top-row">
+            <label for="pcAudienceSelect" class="time">الجمهور:</label>
+            <select id="pcAudienceSelect" class="composer-select">
+              <option value="public">العامة</option>
+              <option value="friends">الأصدقاء</option>
+              <option value="only_me">أنا فقط</option>
+            </select>
+          </div>
+
+          <div class="field" style="margin-top:10px;">
+            <textarea id="pcTextInput" rows="5" class="pc-textarea" placeholder="اكتب ما يدور في ذهنك هنا..."></textarea>
+          </div>
+
+          <div id="pcExtraFields" class="hidden" style="margin-bottom:10px;">
+            <input type="text" id="pcExtraInput" placeholder="أدخل الرابط أو النص الإضافي..." />
+          </div>
+
+          <div id="pcTagBadge" class="time hidden" style="margin-bottom:10px;"></div>
+
+          <div class="pc-options-grid">
+            <button type="button" class="pc-option-btn" data-pc-opt="photo">
+              <span class="s-icon">🖼️</span>
+              <span>صور</span>
+            </button>
+            <button type="button" class="pc-option-btn" data-pc-opt="reel">
+              <span class="s-icon">🎬</span>
+              <span>ريلز</span>
+            </button>
+            <button type="button" class="pc-option-btn" data-pc-opt="sticker">
+              <span class="s-icon">🏷️</span>
+              <span>ملصقات</span>
+            </button>
+            <button type="button" class="pc-option-btn" data-pc-opt="status">
+              <span class="s-icon">✨</span>
+              <span>حالة</span>
+            </button>
+            <button type="button" class="pc-option-btn" data-pc-opt="emoji">
+              <span class="s-icon">😊</span>
+              <span>إيموجي</span>
+            </button>
+            <button type="button" class="pc-option-btn" data-pc-opt="mention">
+              <span class="s-icon">@</span>
+              <span>إشارة إلى صديق</span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <!-- قسم الإعدادات: قائمة الخيارات أولاً، ثم واجهة مستقلة لكل خيار -->
+      <div id="settingsSection" class="hidden">
+        <div id="settingsMenuView" class="glass-card">
+          <h2 style="margin-bottom:12px;">الإعدادات</h2>
+
+          <nav class="settings-vertical-menu" aria-label="خيارات الإعدادات">
+            <button type="button" class="settings-v-item" data-stab="account">
+              <span class="s-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.8 3.6-6.5 8-6.5s8 2.7 8 6.5"/></svg>
+              </span>
+              <span>معلومات الحساب</span>
+            </button>
+
+            <button type="button" class="settings-v-item" data-stab="profile">
+              <span class="s-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M15 8h3M15 12h3M7 16c.8-1.5 2-2 4-2s3.2.5 4 2"/></svg>
+              </span>
+              <span>الملف الشخصي</span>
+            </button>
+
+            <button type="button" class="settings-v-item" data-stab="privacy">
+              <span class="s-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 4v6c0 5-3.4 8.5-8 10-4.6-1.5-8-5-8-10V7l8-4z"/><path d="M9.5 12l1.8 1.8 3.4-3.6"/></svg>
+              </span>
+              <span>الخصوصية والأمان</span>
+            </button>
+
+            <button type="button" class="settings-v-item" data-stab="groups">
+              <span class="s-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.2"/><circle cx="16.5" cy="9.5" r="2.4"/><path d="M3 19c0-3 2.5-5 6-5s6 2 6 5"/><path d="M15 14.5c2.2 0 4.5 1.3 4.5 3.8"/></svg>
+              </span>
+              <span>المجموعات</span>
+            </button>
+
+            <button type="button" class="settings-v-item" data-stab="report">
+              <span class="s-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V4s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+              </span>
+              <span>الإبلاغ</span>
+            </button>
+
+            <button type="button" class="settings-v-item" data-stab="support">
+              <span class="s-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.8.8c0 1.7-2.3 2.2-2.3 3.7"/><circle cx="12" cy="17.2" r="1" fill="currentColor" stroke="none"/></svg>
+              </span>
+              <span>الدعم</span>
+            </button>
+
+            <button type="button" class="settings-v-item danger-item" id="openLogoutModalBtn">
+              <span class="s-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+              </span>
+              <span>تسجيل الخروج</span>
+            </button>
+          </nav>
+        </div>
+
+        <div id="settingsDetailView" class="glass-card hidden">
+          <div style="margin-bottom:14px;">
+            <button type="button" id="backToSettingsMenuBtn" class="btn-ghost">← رجوع إلى قائمة الإعدادات</button>
+          </div>
+
+          <div id="stab-account" class="stab-panel hidden">
+            <h3 style="margin-bottom:10px;">معلومات الحساب</h3>
+            <div class="field">
+              <label for="setFullName">الاسم الكامل</label>
+              <input type="text" id="setFullName" />
+            </div>
+            <div class="field">
+              <label for="setEmail">البريد الإلكتروني</label>
+              <input type="email" id="setEmail" />
+            </div>
+            <button type="button" id="saveAccountBtn" class="btn-gold">حفظ معلومات الحساب</button>
+          </div>
+
+          <div id="stab-profile" class="stab-panel hidden">
+            <h3 style="margin-bottom:10px;">الملف الشخصي</h3>
+            <div class="field">
+              <label for="setBio">النبذة التعريفية (Bio)</label>
+              <textarea id="setBio" rows="3"></textarea>
+            </div>
+            <div class="field">
+              <label for="setAvatarUrl">رابط الصورة الشخصية</label>
+              <input type="url" id="setAvatarUrl" placeholder="https://..." />
+            </div>
+            <div class="field">
+              <label for="setCoverUrl">رابط صورة الغلاف</label>
+              <input type="url" id="setCoverUrl" placeholder="https://..." />
+            </div>
+            <button type="button" id="saveProfileMediaBtn" class="btn-gold">حفظ الملف الشخصي</button>
+          </div>
+
+          <div id="stab-privacy" class="stab-panel hidden">
+            <h3 style="margin-bottom:10px;">الخصوصية والأمان</h3>
+            <div class="field">
+              <label for="setDefaultVisibility">الخصوصية الافتراضية للمنشورات</label>
+              <select id="setDefaultVisibility">
+                <option value="public">العامة</option>
+                <option value="friends">الأصدقاء فقط</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="setNewPassword">تغيير كلمة المرور</label>
+              <input type="password" id="setNewPassword" placeholder="كلمة مرور جديدة" />
+            </div>
+            <button type="button" id="savePrivacyBtn" class="btn-gold">حفظ إعدادات الخصوصية</button>
+          </div>
+
+          <div id="stab-groups" class="stab-panel hidden">
+            <h3 style="margin-bottom:10px;">المجموعات (عامة / خاصة)</h3>
+            <div class="field">
+              <label for="newGroupName">اسم المجموعة الجديدة</label>
+              <input type="text" id="newGroupName" placeholder="مثال: نادي عشاق الصحراء" />
+            </div>
+            <div class="field">
+              <label for="newGroupPrivacy">نوع المجموعة</label>
+              <select id="newGroupPrivacy">
+                <option value="public">مجموعة عامة</option>
+                <option value="private">مجموعة خاصة</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="newGroupDesc">وصف المجموعة</label>
+              <textarea id="newGroupDesc" rows="2" placeholder="نبذة عن المجموعة..."></textarea>
+            </div>
+            <button type="button" id="createGroupBtn" class="btn-gold" style="margin-bottom:14px;">إنشاء المجموعة</button>
+            <div id="groupsList"></div>
+          </div>
+
+          <div id="stab-report" class="stab-panel hidden">
+            <h3 style="margin-bottom:10px;">الإبلاغ</h3>
+            <div class="field">
+              <label for="reportReason">سبب البلاغ</label>
+              <select id="reportReason">
+                <option value="spam">محتوى مزعج أو متكرر</option>
+                <option value="abuse">إساءة أو مضايقة</option>
+                <option value="bug">خلل تقني في الواجهة</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="reportDetails">تفاصيل البلاغ</label>
+              <textarea id="reportDetails" rows="3" placeholder="اشرح ما حدث بدقة..."></textarea>
+            </div>
+            <button type="button" id="submitReportBtn" class="btn-gold">إرسال البلاغ</button>
+          </div>
+
+          <div id="stab-support" class="stab-panel hidden">
+            <h3 style="margin-bottom:10px;">الدعم</h3>
+            <p class="time" style="margin-bottom:12px;line-height:1.6;">
+              للمساعدة في حسابك أو إرسال ملاحظة لـ fanec:
+            </p>
+            <div class="field">
+              <label for="supportMessage">رسالة الدعم</label>
+              <textarea id="supportMessage" rows="3" placeholder="اكتب سؤالك أو طلب المساعدة..."></textarea>
+            </div>
+            <button type="button" id="sendSupportBtn" class="btn-gold">إرسال إلى الدعم</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- العمود الأيسر: جهات الاتصال والدردشة -->
+    <aside class="right-panel">
+      <div class="glass-card">
+        <h3 style="margin-bottom:10px;font-size:15px;">جهات الاتصال</h3>
+        <div id="contactsList"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- علبة حوار تأكيد تسجيل الخروج -->
+  <div id="logoutModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="logoutModalTitle">
+    <div class="glass-card modal-card">
+      <h3 id="logoutModalTitle" style="margin-bottom:8px;">تأكيد تسجيل الخروج</h3>
+      <p class="time" style="margin-bottom:16px;line-height:1.6;">هل تريد تسجيل الخروج من حسابك والانتقال إلى صفحة تسجيل الدخول؟</p>
+      <div style="display:flex;gap:10px;justify-content:flex-end;">
+        <button type="button" id="cancelLogoutBtn" class="btn-ghost">إلغاء</button>
+        <button type="button" id="confirmLogoutBtn" class="btn-gold">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- شريط تنقل سفلي يبقى ظاهراً على نفس المستوى -->
+  <nav class="mobile-bottom-nav" aria-label="تنقل الهاتف">
+    <button type="button" class="mob-nav-btn active" data-section="feed">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1v-9.5z"/></svg>
+      <span>الرئيسية</span>
+    </button>
+
+    <button type="button" class="mob-nav-btn" data-section="reels">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><polygon points="10,8 16,12 10,16"/></svg>
+      <span>الريلز</span>
+    </button>
+
+    <button type="button" class="mob-nav-btn" data-section="notifications" title="الإشعارات">
+      <span class="mob-icon-wrap">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span id="notifBadge" class="badge-dot mob-badge">0</span>
+      </span>
+      <span>الإشعارات</span>
+    </button>
+
+    <button type="button" class="mob-nav-btn" data-section="profile">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-3.8 3.6-6.5 8-6.5s8 2.7 8 6.5"/></svg>
+      <span>يومياتي</span>
+    </button>
+
+    <button type="button" class="mob-nav-btn" data-section="settings">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 01-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+      <span>الإعدادات</span>
+    </button>
+  </nav>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
