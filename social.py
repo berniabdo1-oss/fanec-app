@@ -26,9 +26,31 @@ class Comment(db.Model):
     text = db.Column(db.String(1000), nullable=False)
 
 
-class Like(db.Model):
+KINDS = ("like", "love", "care", "haha", "wow", "sad")
+
+
+class Reaction(db.Model):
     post_id = db.Column(db.Integer, db.ForeignKey("posts.id"), primary_key=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), primary_key=True)
+    kind = db.Column(db.String(10), nullable=False, default="like")
+
+
+def enrich(posts):
+    """يضيف التفاعلات والتعليقات المحفوظة إلى منشورات الواجهة"""
+    ids = {int(str(p["id"]).replace("db-", "")): p for p in posts}
+    for p in posts:
+        p["reactions"] = dict.fromkeys(KINDS, 0)
+        p["userReaction"], p["comments"] = None, []
+    for r in Reaction.query.filter(Reaction.post_id.in_(ids)):
+        ids[r.post_id]["reactions"][r.kind] += 1
+        if r.user_id == g.user.id:
+            ids[r.post_id]["userReaction"] = r.kind
+    rows = db.session.query(Comment, User).join(User, User.id == Comment.user_id).filter(
+        Comment.post_id.in_(ids)).order_by(Comment.id)
+    for c, u in rows:
+        ids[c.post_id]["comments"].append(
+            {"id": f"dbc-{c.id}", "author": u.name, "text": c.text, "replies": []})
+    return posts
 
 
 def link(a, b):
@@ -76,8 +98,8 @@ def state():
         rows = db.session.query(Comment, User).join(User, User.id == Comment.user_id).filter(
             Comment.post_id == p.id).order_by(Comment.id)
         posts.append({"id": p.id, "author": p.author_name, "text": p.content,
-                      "likes": Like.query.filter_by(post_id=p.id).count(),
-                      "liked": db.session.get(Like, (p.id, me)) is not None,
+                      "likes": Reaction.query.filter_by(post_id=p.id).count(),
+                      "liked": db.session.get(Reaction, (p.id, me)) is not None,
                       "comments": [{"author": u.name, "text": c.text} for c, u in rows]})
     return jsonify({"me": {"name": g.user.name, "bio": mine.bio if mine else "",
                            "avatar": mine.avatar_url if mine else ""},
@@ -115,8 +137,27 @@ def friend(uid):
 @login_required
 def like(pid):
     visible_post(pid)
-    row = db.session.get(Like, (pid, g.user.id))
-    db.session.delete(row) if row else db.session.add(Like(post_id=pid, user_id=g.user.id))
+    row = db.session.get(Reaction, (pid, g.user.id))
+    db.session.delete(row) if row else db.session.add(Reaction(post_id=pid, user_id=g.user.id))
+    db.session.commit()
+    return jsonify({"ok": True})
+
+
+@social.post("/api/posts/<int:pid>/react")
+@login_required
+def react(pid):
+    visible_post(pid)
+    kind = body("kind", 10)
+    if kind and kind not in KINDS:
+        abort(400)
+    row = db.session.get(Reaction, (pid, g.user.id))
+    if not kind:
+        if row:
+            db.session.delete(row)
+    elif row:
+        row.kind = kind
+    else:
+        db.session.add(Reaction(post_id=pid, user_id=g.user.id, kind=kind))
     db.session.commit()
     return jsonify({"ok": True})
 

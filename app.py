@@ -4,7 +4,7 @@ from flask import Flask, g, jsonify, redirect, render_template, request
 
 from auth import auth, current_user, login_required
 from models import Message, Post, db
-from social import social, visible_posts
+from social import enrich, social, visible_posts
 
 app = Flask(__name__)
 
@@ -56,7 +56,7 @@ def list_posts():
     if before:
         query = query.filter(Post.id < before)
     rows = query.order_by(Post.id.desc()).limit(limit).all()
-    return jsonify({"posts": [r.to_dict() for r in rows]}), 200
+    return jsonify({"posts": enrich([r.to_dict() for r in rows])}), 200
 
 
 @app.post("/api/posts")

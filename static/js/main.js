@@ -570,6 +570,23 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   }
 
+  // حفظ التفاعل أو التعليق على المنشورات المخزنة في الخادم
+  async function persistPost(post, action, data) {
+    const id = String(post.id);
+    if (!id.startsWith("db-")) return;
+    try {
+      const res = await fetch(`/api/posts/${id.slice(3)}/${action}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+      if (!res.ok) throw new Error();
+    } catch (_) {
+      showToast("تعذّر الحفظ");
+    }
+    await loadPostsFromBackend();
+  }
+
   async function loadPostsFromBackend() {
     try {
       const res = await fetch("/api/posts");
@@ -806,6 +823,7 @@ document.addEventListener("DOMContentLoaded", () => {
           post.reactions.like = (post.reactions.like || 0) + 1;
         }
         renderPosts();
+        persistPost(post, "react", { kind: post.userReaction || "" });
       }
 
       function openPickerOnly() {
@@ -861,6 +879,7 @@ document.addEventListener("DOMContentLoaded", () => {
           post.reactions[chosen] = (post.reactions[chosen] || 0) + 1;
         }
         renderPosts();
+        persistPost(post, "react", { kind: post.userReaction || "" });
       });
     });
 
@@ -908,6 +927,7 @@ document.addEventListener("DOMContentLoaded", () => {
           replies: []
         });
         renderPosts();
+        persistPost(post, "comments", { text });
       });
     });
 
