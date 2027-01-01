@@ -1329,18 +1329,18 @@ document.addEventListener("DOMContentLoaded", () => {
     history.replaceState(null, "", `#user/${encodeURIComponent(name)}`);
     const page = document.createElement("div");
     page.id = "userPage";
-    page.style.cssText = "position:fixed;inset:0;z-index:1000;overflow:auto;background:#0f172a;padding:12px;";
+    page.style.cssText = "position:fixed;inset:0;z-index:1000;overflow:auto;padding:12px;";
     const labels = { none: "إضافة صديق", sent: "أُرسل الطلب", incoming: "قبول الطلب", friend: "مراسلة" };
     page.innerHTML = `
       <div style="max-width:600px;margin:auto;">
         <button type="button" class="chat-page-contact-chip" data-close>رجوع</button>
-        ${u.cover ? `<img src="${escapeHtml(u.cover)}" alt="" style="width:100%;height:160px;object-fit:cover;border-radius:16px;margin-top:8px;">` : ""}
-        <div style="display:flex;align-items:center;gap:12px;margin:12px 0;">
-          ${u.avatar ? `<img src="${escapeHtml(u.avatar)}" alt="" style="width:72px;height:72px;border-radius:50%;object-fit:cover;">` : ""}
+        <div class="glass-card" style="padding:0 0 14px;overflow:hidden;margin-top:8px;text-align:center;">
+          <div class="profile-cover">${u.cover ? `<img src="${escapeHtml(u.cover)}" alt="">` : ""}</div>
+          <div class="profile-avatar-big" style="margin:-44px auto 8px;position:relative;">${u.avatar ? `<img src="${escapeHtml(u.avatar)}" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">` : escapeHtml(u.name.charAt(0))}</div>
           <h2>${escapeHtml(u.name)}</h2>
+          <p style="margin:6px 12px 10px;">${escapeHtml(u.bio)}</p>
+          <button type="button" class="chat-page-contact-chip" data-friend ${u.status === "sent" ? "disabled" : ""}>${labels[u.status]}</button>
         </div>
-        <p>${escapeHtml(u.bio)}</p>
-        <button type="button" class="chat-page-contact-chip" data-friend ${u.status === "sent" ? "disabled" : ""}>${labels[u.status]}</button>
         ${u.posts.map((p) => `
           <div class="glass-card" style="margin-top:10px;">
             <p>${escapeHtml(p.text)}</p>
