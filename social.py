@@ -1,0 +1,151 @@
+from flask import Blueprint, abort, g, jsonify, render_template, request, redirect
+
+from auth import current_user, login_required
+from models import Message, Post, User, db
+
+social = Blueprint("social", __name__)
+
+
+class Profile(db.Model):
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), primary_key=True)
+    bio = db.Column(db.String(300), default="")
+    avatar_url = db.Column(db.String(500), default="")
+
+
+class Friendship(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    sender_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    receiver_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    accepted = db.Column(db.Boolean, default=False, nullable=False)
+
+
+class Comment(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    post_id = db.Column(db.Integer, db.ForeignKey("posts.id"), nullable=False, index=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    text = db.Column(db.String(1000), nullable=False)
+
+
+class Like(db.Model):
+    post_id = db.Column(db.Integer, db.ForeignKey("posts.id"), primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), primary_key=True)
+
+
+def link(a, b):
+    return Friendship.query.filter(
+        ((Friendship.sender_id == a) & (Friendship.receiver_id == b))
+        | ((Friendship.sender_id == b) & (Friendship.receiver_id == a))).first()
+
+
+def friend_ids(uid):
+    rows = Friendship.query.filter(Friendship.accepted,
+        (Friendship.sender_id == uid) | (Friendship.receiver_id == uid))
+    return [r.receiver_id if r.sender_id == uid else r.sender_id for r in rows]
+
+
+def visible_posts():
+    names = [u.name for u in User.query.filter(User.id.in_(friend_ids(g.user.id) + [g.user.id]))]
+    return Post.query.filter((Post.visibility == "public") | Post.author_name.in_(names))
+
+
+def visible_post(pid):
+    return visible_posts().filter(Post.id == pid).first() or abort(404)
+
+
+def body(key, limit):
+    return str((request.get_json(silent=True) or {}).get(key) or "").strip()[:limit]
+
+
+@social.get("/social")
+def page():
+    return render_template("social.html") if current_user() else redirect("/login")
+
+
+@social.get("/api/state")
+@login_required
+def state():
+    me = g.user.id
+    mine = db.session.get(Profile, me)
+    people = []
+    for u in User.query.filter(User.id != me).limit(100):
+        f, p = link(me, u.id), db.session.get(Profile, u.id)
+        status = "none" if not f else "friend" if f.accepted else "sent" if f.sender_id == me else "incoming"
+        people.append({"id": u.id, "name": u.name, "status": status, "bio": p.bio if p else ""})
+    posts = []
+    for p in visible_posts().order_by(Post.id.desc()).limit(30):
+        rows = db.session.query(Comment, User).join(User, User.id == Comment.user_id).filter(
+            Comment.post_id == p.id).order_by(Comment.id)
+        posts.append({"id": p.id, "author": p.author_name, "text": p.content,
+                      "likes": Like.query.filter_by(post_id=p.id).count(),
+                      "liked": db.session.get(Like, (p.id, me)) is not None,
+                      "comments": [{"author": u.name, "text": c.text} for c, u in rows]})
+    return jsonify({"me": {"name": g.user.name, "bio": mine.bio if mine else "",
+                           "avatar": mine.avatar_url if mine else ""},
+                    "people": people, "posts": posts})
+
+
+@social.post("/api/profile")
+@login_required
+def save_profile():
+    avatar = body("avatar", 500)
+    if avatar and not avatar.startswith("https://"):
+        return jsonify({"error": "رابط الصورة يجب أن يبدأ بـ https://"}), 400
+    p = db.session.get(Profile, g.user.id) or Profile(user_id=g.user.id)
+    p.bio, p.avatar_url = body("bio", 300), avatar
+    db.session.add(p)
+    db.session.commit()
+    return jsonify({"ok": True})
+
+
+@social.post("/api/friends/<int:uid>")
+@login_required
+def friend(uid):
+    if uid == g.user.id or not db.session.get(User, uid):
+        abort(404)
+    f = link(g.user.id, uid)
+    if not f:
+        db.session.add(Friendship(sender_id=g.user.id, receiver_id=uid))
+    elif f.receiver_id == g.user.id:
+        f.accepted = True
+    db.session.commit()
+    return jsonify({"ok": True})
+
+
+@social.post("/api/posts/<int:pid>/like")
+@login_required
+def like(pid):
+    visible_post(pid)
+    row = db.session.get(Like, (pid, g.user.id))
+    db.session.delete(row) if row else db.session.add(Like(post_id=pid, user_id=g.user.id))
+    db.session.commit()
+    return jsonify({"ok": True})
+
+
+@social.post("/api/posts/<int:pid>/comments")
+@login_required
+def comment(pid):
+    visible_post(pid)
+    text = body("text", 1000)
+    if not text:
+        abort(400)
+    db.session.add(Comment(post_id=pid, user_id=g.user.id, text=text))
+    db.session.commit()
+    return jsonify({"ok": True})
+
+
+@social.route("/api/chat/<int:uid>", methods=["GET", "POST"])
+@login_required
+def chat(uid):
+    if uid not in friend_ids(g.user.id):
+        abort(403)
+    if request.method == "POST":
+        text = body("text", 2000)
+        if not text:
+            abort(400)
+        db.session.add(Message(user_id=g.user.id, contact_id=f"u{uid}", text=text))
+        db.session.commit()
+    rows = Message.query.filter(
+        ((Message.user_id == g.user.id) & (Message.contact_id == f"u{uid}"))
+        | ((Message.user_id == uid) & (Message.contact_id == f"u{g.user.id}"))
+    ).order_by(Message.id.desc()).limit(100).all()
+    return jsonify({"messages": [{"mine": m.user_id == g.user.id, "text": m.text} for m in rows[::-1]]})

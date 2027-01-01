@@ -1,16 +1,16 @@
 :root {
   --bg: #0f0d0a;
-  --bg-glow: radial-gradient(circle at 15% 10%, rgba(212, 175, 55, 0.14), transparent 38%),
+  --bg-glow: radial-gradient(circle at 15% 10%, rgba(255, 255, 255, 0.14), transparent 38%),
              radial-gradient(circle at 85% 85%, rgba(194, 120, 62, 0.12), transparent 42%);
-  --glass: rgba(28, 23, 18, 0.76);
-  --glass-strong: rgba(34, 28, 21, 0.9);
-  --glass-hover: rgba(212, 175, 55, 0.12);
+  --glass: rgba(15, 23, 42, 0.76);
+  --glass-strong: rgba(15, 23, 42, 0.9);
+  --glass-hover: rgba(255, 255, 255, 0.12);
   --text: #f5efe6;
   --muted: #b8aa96;
   --gold: #d4af37;
   --gold-bright: #f2cf66;
   --amber: #c2783e;
-  --border: rgba(212, 175, 55, 0.22);
+  --border: rgba(255, 255, 255, 0.22);
   --border-soft: rgba(255, 240, 210, 0.1);
   --danger: #f87171;
   --success: #4ade80;
@@ -237,7 +237,7 @@ body {
   min-width: 104px;
   height: 142px;
   border-radius: 14px;
-  background: linear-gradient(160deg, rgba(212, 175, 55, 0.24), rgba(28, 23, 18, 0.95));
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.24), rgba(15, 23, 42, 0.95));
   border: 1px solid var(--border);
   padding: 12px 10px;
   display: flex;
@@ -330,7 +330,7 @@ body {
   font-size: 11px;
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(212, 175, 55, 0.16);
+  background: rgba(255, 255, 255, 0.16);
   color: var(--gold-bright);
   border: 1px solid var(--border);
   flex-shrink: 0;
@@ -680,7 +680,7 @@ body {
   border-bottom: 1px solid var(--border-soft);
   font-size: 13px;
 }
-.notif-item.unread { background: rgba(212, 175, 55, 0.12); }
+.notif-item.unread { background: rgba(255, 255, 255, 0.12); }
 
 .contact {
   display: flex;
@@ -723,7 +723,7 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 10px 12px;
-  background: linear-gradient(90deg, rgba(212, 175, 55, 0.28), rgba(194, 120, 62, 0.28));
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.28), rgba(194, 120, 62, 0.28));
   border-bottom: 1px solid var(--border);
 }
 .chat-messages {
@@ -922,7 +922,7 @@ body {
 }
 
 .settings-v-item.active {
-  background: linear-gradient(90deg, rgba(212, 175, 55, 0.22), rgba(194, 120, 62, 0.14));
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.22), rgba(194, 120, 62, 0.14));
   border-color: var(--gold);
   color: var(--gold-bright);
 }
@@ -935,7 +935,7 @@ body {
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: rgba(212, 175, 55, 0.12);
+  background: rgba(255, 255, 255, 0.12);
   border: 1px solid var(--border-soft);
   display: inline-flex;
   align-items: center;
@@ -1238,7 +1238,7 @@ body {
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: rgba(212, 175, 55, 0.12);
+  background: rgba(255, 255, 255, 0.12);
   border: 1px solid var(--border-soft);
   display: inline-flex;
   align-items: center;
@@ -1282,7 +1282,7 @@ body {
 
 .notif-page-item.unread {
   border-color: var(--gold);
-  background: rgba(212, 175, 55, 0.12);
+  background: rgba(255, 255, 255, 0.12);
 }
 
 /* ---------- واجهة الدردشة / الرسائل المخصصة ---------- */
@@ -1312,7 +1312,7 @@ body {
 
 .chat-page-contact-chip.active {
   border-color: var(--gold);
-  background: linear-gradient(90deg, rgba(212, 175, 55, 0.22), rgba(194, 120, 62, 0.14));
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.22), rgba(194, 120, 62, 0.14));
   color: var(--gold-bright);
 }
 
@@ -1380,7 +1380,7 @@ body {
   justify-content: center;
   text-align: center;
   gap: 8px;
-  background: radial-gradient(circle at top, rgba(212, 175, 55, 0.2), rgba(20, 16, 12, 0.92));
+  background: radial-gradient(circle at top, rgba(255, 255, 255, 0.2), rgba(20, 16, 12, 0.92));
 }
 
 .reel-header-meta {

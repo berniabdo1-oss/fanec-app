@@ -606,10 +606,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const saved = await syncPostToBackend({
         author_name: currentUser.name,
-        content: content || mediaUrl,
+        content,
         media_url: mediaUrl,
         visibility
       });
+
+      if (!saved) {
+        showToast("تعذّر النشر، حاول مجدداً");
+        return;
+      }
 
       const newPost = saved || {
         id: `p-${Date.now()}`,
@@ -743,7 +748,7 @@ document.addEventListener("DOMContentLoaded", () => {
           </div>
 
           ${post.text ? `<p class="post-text">${escapeHtml(post.text)}</p>` : ""}
-          ${post.mediaUrl ? `<img class="post-media" src="${escapeHtml(post.mediaUrl)}" alt="وسائط المنشور" />` : ""}
+          ${post.mediaUrl ? `<img class="post-media" loading="lazy" src="${escapeHtml(post.mediaUrl)}" alt="وسائط المنشور" />` : ""}
 
           ${post.sharedFrom ? `
             <div class="shared-preview">
@@ -1091,6 +1096,11 @@ document.addEventListener("DOMContentLoaded", () => {
       visibility: postVis
     });
 
+    if (!saved) {
+      showToast("تعذّر النشر، حاول مجدداً");
+      return;
+    }
+
     posts.unshift(saved || {
       id: `p-${Date.now()}`,
       author: currentUser.name,
@@ -1198,7 +1208,7 @@ document.addEventListener("DOMContentLoaded", () => {
           <div class="glass-card">
             <div class="time">${escapeHtml(p.time)}</div>
             <p class="post-text">${escapeHtml(p.text || "مشاركة وسائط")}</p>
-            ${p.mediaUrl ? `<img class="post-media" src="${escapeHtml(p.mediaUrl)}" alt="وسائط" />` : ""}
+            ${p.mediaUrl ? `<img class="post-media" loading="lazy" src="${escapeHtml(p.mediaUrl)}" alt="وسائط" />` : ""}
           </div>
         `).join("")
       : `<div class="glass-card"><p class="time">لم تنشر أي يوميات بعد. ابدأ بنشر منشورك الأول من الصفحة الرئيسية!</p></div>`;
@@ -1225,27 +1235,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   if ($("saveAccountBtn")) {
     $("saveAccountBtn").addEventListener("click", () => {
-      const oldName = currentUser.name;
-      const newName = ($("setFullName")?.value || "").trim() || oldName;
-      const newEmail = ($("setEmail")?.value || "").trim() || currentUser.email;
-
-      posts.forEach((p) => {
-        if (p.author === oldName) p.author = newName;
-        (p.comments || []).forEach((c) => {
-          if (c.author === oldName) c.author = newName;
-          (c.replies || []).forEach((r) => {
-            if (r.author === oldName) r.author = newName;
-          });
-        });
-      });
-
-      currentUser.name = newName;
-      currentUser.email = newEmail;
-      localStorage.setItem("fanec_user_name", newName);
-      localStorage.setItem("fanec_user_email", newEmail);
-      renderAvatars();
-      renderPosts();
-      showToast("تم حفظ معلومات الحساب");
+      showToast("تعديل الاسم والبريد غير متاح حالياً");
     });
   }
 
@@ -1352,7 +1342,17 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
-  $("confirmLogoutBtn")?.addEventListener("click", () => {
+  $("confirmLogoutBtn")?.addEventListener("click", async () => {
+    try {
+      const res = await fetch("/api/logout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" }
+      });
+      if (!res.ok) throw new Error();
+    } catch (_) {
+      showToast("تعذّر تسجيل الخروج");
+      return;
+    }
     localStorage.removeItem("fanec_user_name");
     localStorage.removeItem("fanec_user_email");
     $("logoutModal")?.classList.add("hidden");
@@ -1488,18 +1488,23 @@ document.addEventListener("DOMContentLoaded", () => {
       const text = (input?.value || "").trim();
       if (!text) return;
 
-      chatThreads[activeChatContact.id] = chatThreads[activeChatContact.id] || [];
-      chatThreads[activeChatContact.id].push({ from: "me", text });
+      const cid = activeChatContact.id;
+      const msg = { from: "me", text };
+      (chatThreads[cid] ||= []).push(msg);
       if (input) input.value = "";
       renderChatPage();
 
       try {
-        await fetch(`/api/messages/${encodeURIComponent(activeChatContact.id)}`, {
+        const res = await fetch(`/api/messages/${encodeURIComponent(cid)}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ text })
         });
-      } catch (_) {}
+        if (!res.ok) throw new Error();
+        msg._fromDb = true;
+      } catch (_) {
+        showToast("تعذّر إرسال الرسالة");
+      }
     });
   }
 

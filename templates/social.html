@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fanec — النسخة التجريبية</title>
+<style>
+:root{color-scheme:light dark}
+body{font-family:system-ui,sans-serif;max-width:600px;margin:auto;padding:12px}
+section,article{border:1px solid #d4af37;border-radius:12px;padding:12px;margin:10px 0;overflow-wrap:anywhere}
+input,textarea,button{font:inherit;padding:8px;margin:3px;border-radius:8px}
+input,textarea{width:90%}
+img{width:56px;height:56px;border-radius:50%;object-fit:cover}
+</style>
+</head>
+<body>
+<h2>fanec</h2>
+<section><img id="av" alt="" hidden><b id="me"></b>
+  <input id="bio" placeholder="النبذة"><input id="avatar" placeholder="رابط الصورة https://">
+  <button id="save">حفظ الملف</button></section>
+<section><h3>الأشخاص</h3><div id="people"></div></section>
+<section id="chat" hidden><h3 id="with"></h3><div id="msgs"></div>
+  <input id="msg" placeholder="رسالة"><button id="send">إرسال</button></section>
+<section><textarea id="text" placeholder="بماذا تفكر؟"></textarea>
+  <label><input type="checkbox" id="friends" style="width:auto">للأصدقاء فقط</label>
+  <button id="publish">نشر</button></section>
+<div id="feed"></div>
+<script>
+const $ = (id) => document.getElementById(id);
+let peer = null;
+function el(tag, text, parent) {
+  const e = document.createElement(tag);
+  e.textContent = text;
+  parent.append(e);
+  return e;
+}
+async function api(url, data) {
+  const res = await fetch(url, data && {method: "POST",
+    headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
+  if (res.status === 401) location.href = "/login";
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) { alert(out.error || "تعذّرت العملية"); throw new Error(); }
+  return out;
+}
+async function load(fill) {
+  const s = await api("/api/state");
+  $("me").textContent = s.me.name;
+  $("av").hidden = !s.me.avatar; $("av").src = s.me.avatar;
+  if (fill) { $("bio").value = s.me.bio; $("avatar").value = s.me.avatar; }
+  $("people").replaceChildren();
+  for (const p of s.people) {
+    const row = el("p", p.name + (p.bio ? " — " + p.bio : "") + " ", $("people"));
+    const label = {none: "إضافة صديق", sent: "أُرسل الطلب", incoming: "قبول", friend: "دردشة"}[p.status];
+    const b = el("button", label, row);
+    b.disabled = p.status === "sent";
+    b.onclick = async () => {
+      if (p.status === "friend") {
+        peer = p.id; $("chat").hidden = false; $("with").textContent = p.name; return chat();
+      }
+      await api("/api/friends/" + p.id, {}); load();
+    };
+  }
+  // لا نعيد رسم المنشورات أثناء كتابة تعليق
+  if ($("feed").contains(document.activeElement)) return;
+  $("feed").replaceChildren();
+  for (const p of s.posts) {
+    const a = el("article", "", $("feed"));
+    el("b", p.author, a); el("p", p.text, a);
+    el("button", (p.liked ? "♥ " : "♡ ") + p.likes, a).onclick = async () => {
+      await api(`/api/posts/${p.id}/like`, {}); document.activeElement.blur(); load();
+    };
+    for (const c of p.comments) el("p", c.author + ": " + c.text, a);
+    const input = el("input", "", a);
+    input.placeholder = "تعليق ثم Enter";
+    input.onkeydown = async (e) => {
+      if (e.key !== "Enter" || !input.value.trim()) return;
+      await api(`/api/posts/${p.id}/comments`, {text: input.value});
+      input.blur(); load();
+    };
+  }
+}
+async function chat(data) {
+  if (!peer) return;
+  const out = await api("/api/chat/" + peer, data);
+  $("msgs").replaceChildren();
+  for (const m of out.messages) el("p", (m.mine ? "أنا: " : "هو: ") + m.text, $("msgs"));
+}
+$("save").onclick = async () => { await api("/api/profile", {bio: $("bio").value, avatar: $("avatar").value}); load(true); };
+$("publish").onclick = async () => {
+  await api("/api/posts", {content: $("text").value, visibility: $("friends").checked ? "friends" : "public"});
+  $("text").value = ""; load();
+};
+$("send").onclick = async () => {
+  if (!$("msg").value.trim()) return;
+  await chat({text: $("msg").value}); $("msg").value = "";
+};
+load(true);
+setInterval(() => { chat(); load(); }, 5000);
+</script>
+</body>
+</html>
