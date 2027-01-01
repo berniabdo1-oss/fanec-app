@@ -144,12 +144,7 @@ document.addEventListener("DOMContentLoaded", () => {
   let activeReelIndex = 0;
   let openReportReelId = null;
 
-  const friendsList = [
-    { id: "c1", name: "سارة", status: "متصلة الآن", online: true },
-    { id: "c2", name: "كريم", status: "متصل الآن", online: true },
-    { id: "c3", name: "ياسمين", status: "في مجموعة الواحة والصحراء", online: false },
-    { id: "c4", name: "عمر", status: "صديق منذ أسبوع", online: false }
-  ];
+  const friendsList = [];
 
   let groups = [
     { id: "g-desert", name: "مجتمع الواحة والصحراء", privacy: "public", desc: "مناقشات الثقافة والتقنية والرحلات.", joined: true },
@@ -161,14 +156,9 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: 2, text: "أضاف كريم رداً على تعليقك", time: "منذ 20 دقيقة", unread: true }
   ];
 
-  const chatThreads = {
-    c1: [{ from: "friend", text: "أهلاً بك في fanec! كيف يبدو التصميم الجديد؟" }],
-    c2: [{ from: "friend", text: "هل جرّبت الردود المتداخلة على التعليقات؟" }],
-    c3: [{ from: "friend", text: "نلتقي في مجموعة الواحة والصحراء." }],
-    c4: [{ from: "friend", text: "مرحباً يا صديقي، أهلاً بك!" }]
-  };
+  const chatThreads = {};
 
-  let activeChatContact = friendsList[0];
+  let activeChatContact = null;
   let activeProfileTab = "posts";
   let selectedPcOption = "photo";
   let selectedPcTag = "";
@@ -1403,18 +1393,68 @@ document.addEventListener("DOMContentLoaded", () => {
   async function loadContactMessages(contactId) {
     if (!contactId) return;
     try {
-      const res = await fetch(`/api/messages/${encodeURIComponent(contactId)}`);
+      const res = await fetch(`/api/chat/${encodeURIComponent(contactId)}`);
       if (!res.ok) return;
       const data = await res.json();
-      if (Array.isArray(data.messages) && data.messages.length) {
-        const initial = (chatThreads[contactId] || []).filter((m) => !m._fromDb);
-        chatThreads[contactId] = [
-          ...initial,
-          ...data.messages.map((m) => ({ from: m.from || "me", text: m.text, _fromDb: true }))
-        ];
+      const pending = (chatThreads[contactId] || []).filter((m) => !m._fromDb);
+      const next = [
+        ...data.messages.map((m) => ({ from: m.mine ? "me" : "friend", text: m.text, _fromDb: true })),
+        ...pending
+      ];
+      if (JSON.stringify(next) !== JSON.stringify(chatThreads[contactId] || [])) {
+        chatThreads[contactId] = next;
         renderChatPage();
       }
     } catch (_) {}
+  }
+
+  // الأصدقاء الحقيقيون وطلبات الصداقة من الخادم
+  let peopleSnapshot = "";
+  async function loadFriends() {
+    try {
+      const res = await fetch("/api/state");
+      if (!res.ok) return;
+      const { people } = await res.json();
+      const snapshot = JSON.stringify(people);
+      if (snapshot === peopleSnapshot) return;
+      peopleSnapshot = snapshot;
+      friendsList.splice(0, friendsList.length, ...people
+        .filter((p) => p.status === "friend")
+        .map((p) => ({ id: String(p.id), name: p.name, status: p.bio || "صديق", online: false })));
+      if (!friendsList.some((f) => f.id === activeChatContact?.id)) activeChatContact = null;
+      renderPeople(people.filter((p) => p.status !== "friend"));
+      renderContacts();
+      renderChatPage();
+    } catch (_) {}
+  }
+
+  function renderPeople(others) {
+    const box = $("peopleBox");
+    if (!box) return;
+    const labels = { none: "إضافة صديق", sent: "أُرسل الطلب", incoming: "قبول الطلب" };
+    box.innerHTML = others.map((p) => `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;">
+        <span>${escapeHtml(p.name)}</span>
+        <button type="button" class="chat-page-contact-chip" data-person="${p.id}" ${p.status === "sent" ? "disabled" : ""}>${labels[p.status]}</button>
+      </div>
+    `).join("");
+    box.querySelectorAll("[data-person]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        btn.disabled = true;
+        try {
+          const res = await fetch(`/api/friends/${btn.dataset.person}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: "{}"
+          });
+          if (!res.ok) throw new Error();
+          await loadFriends();
+        } catch (_) {
+          btn.disabled = false;
+          showToast("تعذّرت العملية");
+        }
+      });
+    });
   }
 
   function renderChatPage() {
@@ -1446,6 +1486,12 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     const msgBox = $("chatPageMessages");
+    if (!activeChatContact) {
+      if ($("chatPageWithName")) $("chatPageWithName").textContent = "اختر محادثة";
+      if ($("chatPageAvatar")) $("chatPageAvatar").textContent = "";
+      if ($("chatPageStatus")) $("chatPageStatus").textContent = "";
+      if (msgBox) msgBox.innerHTML = "";
+    }
     if (msgBox && activeChatContact) {
       const msgs = chatThreads[activeChatContact.id] || [];
       msgBox.innerHTML = msgs.map((m) => `
@@ -1495,7 +1541,7 @@ document.addEventListener("DOMContentLoaded", () => {
       renderChatPage();
 
       try {
-        const res = await fetch(`/api/messages/${encodeURIComponent(cid)}`, {
+        const res = await fetch(`/api/chat/${encodeURIComponent(cid)}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ text })
@@ -1517,5 +1563,10 @@ document.addEventListener("DOMContentLoaded", () => {
   renderChatPage();
   renderContacts();
   loadPostsFromBackend();
-  loadContactMessages(activeChatContact?.id);
+  loadFriends();
+  setInterval(() => {
+    if (document.hidden) return;
+    loadFriends();
+    if (!$("chatSection")?.classList.contains("hidden")) loadContactMessages(activeChatContact?.id);
+  }, 5000);
 });
