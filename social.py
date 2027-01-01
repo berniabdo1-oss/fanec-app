@@ -1,4 +1,7 @@
-from flask import Blueprint, abort, g, jsonify, render_template, request, redirect
+import base64
+from urllib.parse import quote
+
+from flask import Blueprint, Response, abort, g, jsonify, render_template, request, redirect
 
 from auth import current_user, login_required
 from models import Message, Post, User, db
@@ -50,6 +53,12 @@ def enrich(posts):
     for c, u in rows:
         ids[c.post_id]["comments"].append(
             {"id": f"dbc-{c.id}", "author": u.name, "text": c.text, "replies": []})
+    have = dict(db.session.query(User.name, db.func.length(Media.avatar)).join(
+        Media, Media.user_id == User.id).filter(Media.avatar != ""))
+    for p in posts:
+        for item in [p, *p["comments"]]:
+            name = item["author"]
+            item["avatar"] = f"/api/users/{quote(name, safe='')}/avatar?v={have[name]}" if name in have else ""
     return posts
 
 
@@ -86,6 +95,16 @@ def my_profile():
             db.session.add(m)
         db.session.commit()
     return jsonify(profile_data(g.user.id))
+
+
+@social.get("/api/users/<path:name>/avatar")
+@login_required
+def user_avatar(name):
+    u = User.query.filter_by(name=name).first_or_404()
+    m = db.session.get(Media, u.id)
+    if not m or not m.avatar:
+        abort(404)
+    return Response(base64.b64decode(m.avatar.split(",", 1)[1]), mimetype="image/jpeg")
 
 
 @social.get("/api/users/<path:name>")

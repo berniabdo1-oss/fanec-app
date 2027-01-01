@@ -188,6 +188,13 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   ];
 
+  function avatarInner(name, url) {
+    const src = name === currentUser.name ? currentUser.avatar || url : url;
+    return src
+      ? `<img src="${escapeHtml(src)}" alt="" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">`
+      : escapeHtml((name || "م").charAt(0));
+  }
+
   function renderAvatars() {
     const initial = (currentUser.name || "ف").trim().charAt(0);
     const html = currentUser.avatar
@@ -270,7 +277,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const commentsHtml = (reel.comments || []).map((c) => `
       <div class="comment-item">
-        <div class="avatar mini">${escapeHtml((c.author || "م").charAt(0))}</div>
+        <div class="avatar mini">${avatarInner(c.author, c.avatar)}</div>
         <div class="comment-main">
           <div class="comment-bubble">
             <span class="comment-author">${escapeHtml(c.author)}</span>
@@ -679,7 +686,7 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderCommentsHtml(post) {
     const list = (post.comments || []).map((c) => `
       <div class="comment-item" data-comment-id="${escapeHtml(c.id)}">
-        <div class="avatar mini">${escapeHtml((c.author || "م").charAt(0))}</div>
+        <div class="avatar mini">${avatarInner(c.author, c.avatar)}</div>
         <div class="comment-main">
           <div class="comment-bubble">
             <span class="comment-author">${escapeHtml(c.author)}</span>
@@ -746,7 +753,7 @@ document.addEventListener("DOMContentLoaded", () => {
         <article class="glass-card" data-post-id="${escapeHtml(post.id)}">
           <div class="post-header">
             <div class="post-user">
-              <div class="avatar small">${escapeHtml((post.author || "م").charAt(0))}</div>
+              <div class="avatar small">${avatarInner(post.author, post.avatar)}</div>
               <div>
                 <strong style="font-size:14px;">${escapeHtml(post.author)}</strong>
                 <div class="time">${escapeHtml(post.time)} • ${post.visibility === "friends" ? "الأصدقاء" : "العامة"}</div>
@@ -1271,6 +1278,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!res.ok) throw new Error();
       Object.assign(currentUser, await res.json());
       renderAvatars();
+      renderPosts();
       if (message) showToast(message);
     } catch (_) {
       showToast("تعذّر الحفظ");
@@ -1306,6 +1314,7 @@ document.addEventListener("DOMContentLoaded", () => {
       if (!res.ok) return;
       Object.assign(currentUser, await res.json());
       renderAvatars();
+      renderPosts();
       const section = location.hash.slice(1);
       if (section === "profile") renderProfileTab();
     } catch (_) {}
@@ -1317,6 +1326,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (!res?.ok) return showToast("هذا حساب تجريبي أو غير موجود");
     const u = await res.json();
     $("userPage")?.remove();
+    history.replaceState(null, "", `#user/${encodeURIComponent(name)}`);
     const page = document.createElement("div");
     page.id = "userPage";
     page.style.cssText = "position:fixed;inset:0;z-index:1000;overflow:auto;background:#0f172a;padding:12px;";
@@ -1339,7 +1349,10 @@ document.addEventListener("DOMContentLoaded", () => {
           </div>`).join("") || `<p class="time">لا توجد منشورات ظاهرة لك</p>`}
       </div>`;
     document.body.append(page);
-    page.querySelector("[data-close]").addEventListener("click", () => page.remove());
+    page.querySelector("[data-close]").addEventListener("click", () => {
+      page.remove();
+      history.replaceState(null, "", "#feed");
+    });
     page.querySelector("[data-friend]").addEventListener("click", async () => {
       if (u.status === "friend") {
         page.remove();
@@ -1357,7 +1370,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   // الضغط على صورة مستخدم أو اسمه يفتح صفحته
   document.addEventListener("click", (e) => {
-    const el = e.target.closest(".avatar, .comment-author, [data-user]");
+    const el = e.target.closest(".avatar, .comment-author, .post-user strong, [data-user]");
     if (!el || el.closest(".chat-page-contact-chip") ||
         ["composerAvatar", "profileBarAvatar", "chatPageAvatar"].includes(el.id)) return;
     const postId = el.closest("[data-post-id]")?.dataset.postId;
@@ -1667,6 +1680,8 @@ document.addEventListener("DOMContentLoaded", () => {
   renderContacts();
   loadPostsFromBackend();
   const startSection = location.hash.slice(1);
+  if (startSection.startsWith("user/")) openUserPage(decodeURIComponent(startSection.slice(5)));
+  $("profileAvatarBig")?.addEventListener("click", () => $("avatarFileInput")?.click());
   if (["reels", "notifications", "chat", "profile", "settings"].includes(startSection)) switchSection(startSection);
   loadMyProfile();
   loadFriends();
