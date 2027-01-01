@@ -425,6 +425,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   function switchSection(sectionName) {
+    history.replaceState(null, "", `#${sectionName}`);
     ["feed", "reels", "notifications", "chat", "profile", "settings"].forEach((sec) => {
       const el = $(`${sec}Section`);
       if (el) el.classList.toggle("hidden", sec !== sectionName);
@@ -1260,36 +1261,117 @@ document.addEventListener("DOMContentLoaded", () => {
     reader.readAsDataURL(file);
   }
 
-  if ($("avatarFileInput")) {
-    $("avatarFileInput").addEventListener("change", () => {
-      readDirectImageFile($("avatarFileInput"), (dataUrl) => {
-        currentUser.avatar = dataUrl;
-        if ($("setAvatarUrl")) $("setAvatarUrl").value = dataUrl;
-        renderAvatars();
-        showToast("تم تحديث الصورة الشخصية");
+  async function saveProfile(data, message) {
+    try {
+      const res = await fetch("/api/me/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
       });
+      if (!res.ok) throw new Error();
+      Object.assign(currentUser, await res.json());
+      renderAvatars();
+      if (message) showToast(message);
+    } catch (_) {
+      showToast("تعذّر الحفظ");
+    }
+  }
+
+  // تصغير الصورة قبل رفعها
+  function pickImage(input, maxSide, key, message) {
+    input?.addEventListener("change", () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(img.src);
+        input.value = "";
+        saveProfile({ [key]: canvas.toDataURL("image/jpeg", 0.82) }, message);
+      };
+      img.onerror = () => showToast("تعذّرت قراءة الصورة");
+      img.src = URL.createObjectURL(file);
+    });
+  }
+  pickImage($("avatarFileInput"), 320, "avatar", "تم حفظ الصورة الشخصية");
+  pickImage($("coverFileInput"), 1100, "cover", "تم حفظ صورة الغلاف");
+
+  async function loadMyProfile() {
+    try {
+      const res = await fetch("/api/me/profile");
+      if (!res.ok) return;
+      Object.assign(currentUser, await res.json());
+      renderAvatars();
+      const section = location.hash.slice(1);
+      if (section === "profile") renderProfileTab();
+    } catch (_) {}
+  }
+
+  async function openUserPage(name) {
+    if (name === currentUser.name) return switchSection("profile");
+    const res = await fetch(`/api/users/${encodeURIComponent(name)}`).catch(() => null);
+    if (!res?.ok) return showToast("هذا حساب تجريبي أو غير موجود");
+    const u = await res.json();
+    $("userPage")?.remove();
+    const page = document.createElement("div");
+    page.id = "userPage";
+    page.style.cssText = "position:fixed;inset:0;z-index:1000;overflow:auto;background:#0f172a;padding:12px;";
+    const labels = { none: "إضافة صديق", sent: "أُرسل الطلب", incoming: "قبول الطلب", friend: "مراسلة" };
+    page.innerHTML = `
+      <div style="max-width:600px;margin:auto;">
+        <button type="button" class="chat-page-contact-chip" data-close>رجوع</button>
+        ${u.cover ? `<img src="${escapeHtml(u.cover)}" alt="" style="width:100%;height:160px;object-fit:cover;border-radius:16px;margin-top:8px;">` : ""}
+        <div style="display:flex;align-items:center;gap:12px;margin:12px 0;">
+          ${u.avatar ? `<img src="${escapeHtml(u.avatar)}" alt="" style="width:72px;height:72px;border-radius:50%;object-fit:cover;">` : ""}
+          <h2>${escapeHtml(u.name)}</h2>
+        </div>
+        <p>${escapeHtml(u.bio)}</p>
+        <button type="button" class="chat-page-contact-chip" data-friend ${u.status === "sent" ? "disabled" : ""}>${labels[u.status]}</button>
+        ${u.posts.map((p) => `
+          <div class="glass-card" style="margin-top:10px;">
+            <p>${escapeHtml(p.text)}</p>
+            ${/^(https:|data:image)/.test(p.mediaUrl) ? `<img src="${escapeHtml(p.mediaUrl)}" alt="" loading="lazy" style="max-width:100%;">` : ""}
+            <div class="time">تفاعلات: ${Object.values(p.reactions).reduce((a, b) => a + b, 0)} • تعليقات: ${p.comments.length}</div>
+          </div>`).join("") || `<p class="time">لا توجد منشورات ظاهرة لك</p>`}
+      </div>`;
+    document.body.append(page);
+    page.querySelector("[data-close]").addEventListener("click", () => page.remove());
+    page.querySelector("[data-friend]").addEventListener("click", async () => {
+      if (u.status === "friend") {
+        page.remove();
+        await loadFriends();
+        return openChatInPage(String(u.id));
+      }
+      const done = await fetch(`/api/friends/${u.id}`, {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: "{}"
+      });
+      if (!done.ok) return showToast("تعذّرت العملية");
+      await loadFriends();
+      openUserPage(u.name);
     });
   }
 
-  if ($("coverFileInput")) {
-    $("coverFileInput").addEventListener("change", () => {
-      readDirectImageFile($("coverFileInput"), (dataUrl) => {
-        currentUser.cover = dataUrl;
-        if ($("setCoverUrl")) $("setCoverUrl").value = dataUrl;
-        renderAvatars();
-        showToast("تم تحديث صورة الغلاف");
-      });
-    });
-  }
+  // الضغط على صورة مستخدم أو اسمه يفتح صفحته
+  document.addEventListener("click", (e) => {
+    const el = e.target.closest(".avatar, .comment-author, [data-user]");
+    if (!el || el.closest(".chat-page-contact-chip") ||
+        ["composerAvatar", "profileBarAvatar", "chatPageAvatar"].includes(el.id)) return;
+    const postId = el.closest("[data-post-id]")?.dataset.postId;
+    const name = el.dataset.user ||
+      el.closest(".comment-item")?.querySelector(".comment-author")?.textContent ||
+      posts.find((p) => String(p.id) === postId)?.author;
+    if (name) openUserPage(name.trim());
+  });
 
   if ($("saveProfileMediaBtn")) {
     $("saveProfileMediaBtn").addEventListener("click", () => {
       currentUser.bio = ($("setBio")?.value || "").trim();
-      currentUser.avatar = ($("setAvatarUrl")?.value || "").trim();
-      currentUser.cover = ($("setCoverUrl")?.value || "").trim();
-      renderAvatars();
+      saveProfile({ bio: currentUser.bio }, "تم حفظ النبذة");
       renderProfileTab();
-      showToast("تم حفظ بيانات الملف الشخصي");
     });
   }
 
@@ -1298,6 +1380,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const updated = prompt("تعديل النبذة التعريفية:", currentUser.bio);
       if (updated !== null) {
         currentUser.bio = updated.trim();
+        saveProfile({ bio: currentUser.bio });
         renderAvatars();
         renderProfileTab();
         showToast("تم تحديث النبذة التعريفية");
@@ -1454,7 +1537,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const labels = { none: "إضافة صديق", sent: "أُرسل الطلب", incoming: "قبول الطلب" };
     box.innerHTML = others.map((p) => `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;">
-        <span>${escapeHtml(p.name)}</span>
+        <span data-user="${escapeHtml(p.name)}" style="cursor:pointer;">${escapeHtml(p.name)}</span>
         <button type="button" class="chat-page-contact-chip" data-person="${p.id}" ${p.status === "sent" ? "disabled" : ""}>${labels[p.status]}</button>
       </div>
     `).join("");
@@ -1583,6 +1666,9 @@ document.addEventListener("DOMContentLoaded", () => {
   renderChatPage();
   renderContacts();
   loadPostsFromBackend();
+  const startSection = location.hash.slice(1);
+  if (["reels", "notifications", "chat", "profile", "settings"].includes(startSection)) switchSection(startSection);
+  loadMyProfile();
   loadFriends();
   setInterval(() => {
     if (document.hidden) return;

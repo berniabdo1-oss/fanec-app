@@ -53,6 +53,52 @@ def enrich(posts):
     return posts
 
 
+class Media(db.Model):
+    __tablename__ = "user_media"
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), primary_key=True)
+    avatar = db.Column(db.Text, default="")
+    cover = db.Column(db.Text, default="")
+
+
+def profile_data(uid):
+    p, m = db.session.get(Profile, uid), db.session.get(Media, uid)
+    return {"bio": p.bio if p else "", "avatar": m.avatar or "" if m else "",
+            "cover": m.cover or "" if m else ""}
+
+
+@social.route("/api/me/profile", methods=["GET", "POST"])
+@login_required
+def my_profile():
+    if request.method == "POST":
+        data = request.get_json(silent=True) or {}
+        images = {k: str(data[k] or "") for k in ("avatar", "cover") if k in data}
+        for v in images.values():
+            if v and (not v.startswith("data:image/jpeg;base64,") or len(v) > 600_000):
+                return jsonify({"error": "صورة غير صالحة أو كبيرة"}), 400
+        if "bio" in data:
+            p = db.session.get(Profile, g.user.id) or Profile(user_id=g.user.id)
+            p.bio = str(data["bio"] or "").strip()[:300]
+            db.session.add(p)
+        if images:
+            m = db.session.get(Media, g.user.id) or Media(user_id=g.user.id)
+            for k, v in images.items():
+                setattr(m, k, v)
+            db.session.add(m)
+        db.session.commit()
+    return jsonify(profile_data(g.user.id))
+
+
+@social.get("/api/users/<path:name>")
+@login_required
+def user_page(name):
+    u = User.query.filter_by(name=name).first_or_404()
+    f = link(g.user.id, u.id)
+    status = "none" if not f else "friend" if f.accepted else "sent" if f.sender_id == g.user.id else "incoming"
+    rows = visible_posts().filter(Post.author_name == u.name).order_by(Post.id.desc()).limit(30)
+    return jsonify({"id": u.id, "name": u.name, "status": status,
+                    "posts": enrich([p.to_dict() for p in rows]), **profile_data(u.id)})
+
+
 def link(a, b):
     return Friendship.query.filter(
         ((Friendship.sender_id == a) & (Friendship.receiver_id == b))
