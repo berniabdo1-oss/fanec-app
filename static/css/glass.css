@@ -48,3 +48,7 @@ html.theme-male{
 .theme-male .profile-cover{background:linear-gradient(120deg,#BFDBFE,#93C5FD)}
 .theme-male :is(.fennec-svg-logo){filter:brightness(0) opacity(.6)}
 .theme-male .profile-composer-trigger{background:#fff !important;color:var(--muted) !important}
+
+/* خانتا التعليق والرد بنفس خلفية الواجهة */
+.comment-submit-form input,.reply-submit-form input,
+.theme-male .comment-submit-form input,.theme-male .reply-submit-form input{background:transparent !important;border:1px solid var(--border)}

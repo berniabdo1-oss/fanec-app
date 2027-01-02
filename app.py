@@ -4,6 +4,7 @@ from flask import Flask, g, jsonify, redirect, render_template, request
 
 from auth import auth, current_user, login_required
 from models import Message, Post, db
+from extras import extras
 from social import enrich, social, visible_posts
 
 app = Flask(__name__)
@@ -27,6 +28,7 @@ app.config["SESSION_COOKIE_SECURE"] = is_production
 db.init_app(app)
 app.register_blueprint(auth)
 app.register_blueprint(social)
+app.register_blueprint(extras)
 Migrate(app, db)
 
 

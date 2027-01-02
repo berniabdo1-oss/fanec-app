@@ -51,14 +51,23 @@ def enrich(posts):
             ids[r.post_id]["userReaction"] = r.kind
     rows = db.session.query(Comment, User).join(User, User.id == Comment.user_id).filter(
         Comment.post_id.in_(ids)).order_by(Comment.id)
-    top = {}
+    top, hidden = {}, hidden_ids(g.user.id)
     for c, u in rows:
+        if u.id in hidden:
+            continue
         item = {"id": f"dbc-{c.id}", "author": u.name, "text": c.text, "replies": []}
         if c.parent_id in top:
             top[c.parent_id]["replies"].append(item)
         else:
             top[c.id] = item
             ids[c.post_id]["comments"].append(item)
+    for s in Share.query.filter(Share.post_id.in_(ids)):
+        original = visible_posts().filter(Post.id == s.original_id).first()
+        shared = ids[s.post_id]
+        shared["sharedFrom"] = {"author": original.author_name, "text": original.content} if original \
+            else {"author": "fanec", "text": "المنشور الأصلي غير متاح"}
+        if original:
+            shared["mediaUrl"] = original.to_dict()["mediaUrl"]
     have = dict(db.session.query(User.name, db.func.length(Media.avatar)).join(
         Media, Media.user_id == User.id).filter(Media.avatar != ""))
     for p in posts:
@@ -119,11 +128,32 @@ def user_avatar(name):
 @login_required
 def user_page(name):
     u = User.query.filter_by(name=name).first_or_404()
+    if db.session.get(Block, (u.id, g.user.id)):
+        abort(404)
     f = link(g.user.id, u.id)
     status = "none" if not f else "friend" if f.accepted else "sent" if f.sender_id == g.user.id else "incoming"
     rows = visible_posts().filter(Post.author_name == u.name).order_by(Post.id.desc()).limit(30)
+    if db.session.get(Block, (g.user.id, u.id)):
+        status = "blocked"
     return jsonify({"id": u.id, "name": u.name, "status": status,
                     "posts": enrich([p.to_dict() for p in rows]), **profile_data(u.id)})
+
+
+class Block(db.Model):
+    __tablename__ = "user_block"
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), primary_key=True)
+    blocked_id = db.Column(db.Integer, db.ForeignKey("users.id"), primary_key=True)
+
+
+class Share(db.Model):
+    __tablename__ = "post_share"
+    post_id = db.Column(db.Integer, db.ForeignKey("posts.id"), primary_key=True)
+    original_id = db.Column(db.Integer, db.ForeignKey("posts.id"), nullable=False)
+
+
+def hidden_ids(uid):
+    rows = Block.query.filter((Block.user_id == uid) | (Block.blocked_id == uid))
+    return {r.blocked_id if r.user_id == uid else r.user_id for r in rows}
 
 
 def link(a, b):
@@ -140,7 +170,9 @@ def friend_ids(uid):
 
 def visible_posts():
     names = [u.name for u in User.query.filter(User.id.in_(friend_ids(g.user.id) + [g.user.id]))]
-    return Post.query.filter((Post.visibility == "public") | Post.author_name.in_(names))
+    hidden = [u.name for u in User.query.filter(User.id.in_(hidden_ids(g.user.id)))]
+    return Post.query.filter((Post.visibility == "public") | Post.author_name.in_(names),
+                             Post.author_name.notin_(hidden))
 
 
 def visible_post(pid):
@@ -162,9 +194,12 @@ def state():
     me = g.user.id
     mine = db.session.get(Profile, me)
     people = []
-    for u in User.query.filter(User.id != me).limit(100):
+    blockers = {r.user_id for r in Block.query.filter_by(blocked_id=me)}
+    for u in User.query.filter(User.id != me, User.id.notin_(blockers)).limit(100):
         f, p = link(me, u.id), db.session.get(Profile, u.id)
         status = "none" if not f else "friend" if f.accepted else "sent" if f.sender_id == me else "incoming"
+        if db.session.get(Block, (me, u.id)):
+            status = "blocked"
         people.append({"id": u.id, "name": u.name, "status": status, "bio": p.bio if p else ""})
     posts = []
     for p in visible_posts().order_by(Post.id.desc()).limit(30):
@@ -197,6 +232,8 @@ def save_profile():
 def friend(uid):
     if uid == g.user.id or not db.session.get(User, uid):
         abort(404)
+    if uid in hidden_ids(g.user.id):
+        abort(403)
     f = link(g.user.id, uid)
     if not f:
         db.session.add(Friendship(sender_id=g.user.id, receiver_id=uid))

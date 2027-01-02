@@ -107,6 +107,7 @@ document.addEventListener("DOMContentLoaded", () => {
     defaultVisibility: "public"
   };
 
+  let serverStories = [];
   const stories = [
     { id: 1, name: "قصتك", isAdd: true },
     { id: 2, name: "سارة" },
@@ -469,29 +470,31 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderStories() {
     const row = $("storiesRow");
     if (!row) return;
-    row.innerHTML = stories.map((st) => `
+    const cards = [{ id: "add", author: "قصتك", isAdd: true }, ...serverStories];
+    row.innerHTML = cards.map((st) => `
       <div class="story-card" data-story-id="${st.id}">
-        <div class="avatar">${st.isAdd ? "+" : escapeHtml(st.name.charAt(0))}</div>
-        <span class="story-name">${escapeHtml(st.name)}</span>
+        <div class="avatar">${st.isAdd ? "+" : escapeHtml(st.author.charAt(0))}</div>
+        <span class="story-name">${escapeHtml(st.author)}</span>
       </div>
     `).join("");
-
     row.querySelectorAll(".story-card").forEach((card) => {
-      card.addEventListener("click", () => {
-        const st = stories.find((x) => String(x.id) === card.dataset.storyId);
-        if (!st) return;
-        if (st.isAdd) {
-          const txt = prompt("اكتب نص قصتك الجديدة:");
-          if (txt && txt.trim()) {
-            stories.splice(1, 0, { id: Date.now(), name: `${currentUser.name}: ${txt.trim().slice(0, 14)}` });
-            renderStories();
-            showToast("تمت إضافة قصتك");
-          }
-        } else {
-          showToast(`قصة ${st.name}`);
-        }
+      card.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const st = cards.find((x) => String(x.id) === card.dataset.storyId);
+        if (!st.isAdd) return showToast(`${st.author}: ${st.text}`);
+        const text = (prompt("اكتب نص قصتك الجديدة:") || "").trim();
+        if (text) loadStories({ text });
       });
     });
+  }
+
+  async function loadStories(data) {
+    const res = await fetch("/api/stories", data && {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
+    }).catch(() => null);
+    if (!res?.ok) return data && showToast("تعذّر حفظ القصة");
+    serverStories = (await res.json()).stories;
+    renderStories();
   }
 
   function renderGroupSelect() {
@@ -899,6 +902,10 @@ document.addEventListener("DOMContentLoaded", () => {
       btn.addEventListener("click", () => {
         const orig = posts.find((p) => p.id === btn.dataset.postId);
         if (!orig) return;
+        if (String(orig.id).startsWith("db-")) {
+          persistPost(orig, "share", { visibility: currentUser.defaultVisibility });
+          return showToast("تمت مشاركة المنشور في يومياتك");
+        }
         posts.unshift({
           id: `p-${Date.now()}`,
           author: currentUser.name,
@@ -1369,7 +1376,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const page = document.createElement("div");
     page.id = "userPage";
     page.style.cssText = "position:fixed;inset:0;z-index:1000;overflow:auto;padding:12px;";
-    const labels = { none: "إضافة صديق", sent: "أُرسل الطلب", incoming: "قبول الطلب", friend: "مراسلة" };
+    const labels = { none: "إضافة صديق", sent: "أُرسل الطلب", incoming: "قبول الطلب", friend: "مراسلة", blocked: "إلغاء الحظر" };
     page.innerHTML = `
       <div style="max-width:600px;margin:auto;">
         <button type="button" class="chat-page-contact-chip" data-close>رجوع</button>
@@ -1379,6 +1386,8 @@ document.addEventListener("DOMContentLoaded", () => {
           <h2>${escapeHtml(u.name)}</h2>
           <p style="margin:6px 12px 10px;">${escapeHtml(u.bio)}</p>
           <button type="button" class="chat-page-contact-chip" data-friend ${u.status === "sent" ? "disabled" : ""}>${labels[u.status]}</button>
+          ${u.status === "blocked" ? "" : `<button type="button" class="chat-page-contact-chip" data-block>حظر</button>`}
+          <button type="button" class="chat-page-contact-chip" data-report>إبلاغ</button>
         </div>
         ${u.posts.map((p) => `
           <div class="glass-card" style="margin-top:10px;">
@@ -1392,7 +1401,23 @@ document.addEventListener("DOMContentLoaded", () => {
       page.remove();
       history.replaceState(null, "", "#feed");
     });
+    const post = (path, data) => fetch(path, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
+    });
+    const toggleBlock = async () => {
+      if (!(await post(`/api/block/${u.id}`, {})).ok) return showToast("تعذّرت العملية");
+      await loadFriends();
+      await loadPostsFromBackend();
+      openUserPage(u.name);
+    };
+    page.querySelector("[data-block]")?.addEventListener("click", toggleBlock);
+    page.querySelector("[data-report]").addEventListener("click", async () => {
+      const reason = (prompt("سبب الإبلاغ:") || "").trim();
+      if (!reason) return;
+      showToast((await post(`/api/report/${u.id}`, { reason })).ok ? "تم إرسال البلاغ" : "تعذّر الإرسال");
+    });
     page.querySelector("[data-friend]").addEventListener("click", async () => {
+      if (u.status === "blocked") return toggleBlock();
       if (u.status === "friend") {
         page.remove();
         await loadFriends();
@@ -1587,18 +1612,18 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderPeople(others) {
     const box = $("peopleBox");
     if (!box) return;
-    const labels = { none: "إضافة صديق", sent: "أُرسل الطلب", incoming: "قبول الطلب" };
+    const labels = { none: "إضافة صديق", sent: "أُرسل الطلب", incoming: "قبول الطلب", blocked: "إلغاء الحظر" };
     box.innerHTML = others.map((p) => `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;">
         <span data-user="${escapeHtml(p.name)}" style="cursor:pointer;">${escapeHtml(p.name)}</span>
-        <button type="button" class="chat-page-contact-chip" data-person="${p.id}" ${p.status === "sent" ? "disabled" : ""}>${labels[p.status]}</button>
+        <button type="button" class="chat-page-contact-chip" data-person="${p.id}" data-status="${p.status}" ${p.status === "sent" ? "disabled" : ""}>${labels[p.status]}</button>
       </div>
     `).join("");
     box.querySelectorAll("[data-person]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         btn.disabled = true;
         try {
-          const res = await fetch(`/api/friends/${btn.dataset.person}`, {
+          const res = await fetch(`/api/${btn.dataset.status === "blocked" ? "block" : "friends"}/${btn.dataset.person}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: "{}"
@@ -1726,6 +1751,8 @@ document.addEventListener("DOMContentLoaded", () => {
   loadMyProfile();
   loadFriends();
   loadNotifications();
+  loadStories();
+  setInterval(loadStories, 60000);
   setInterval(loadNotifications, 30000);
   setInterval(() => {
     if (document.hidden) return;
