@@ -1,11 +1,13 @@
+import hashlib
+import hmac
 import json
 import os
+import secrets
 import time
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, abort, current_app, g, jsonify, render_template, request
-from itsdangerous import BadData, URLSafeTimedSerializer
 from werkzeug.security import generate_password_hash
 
 from auth import FAILS, login_required
@@ -94,8 +96,11 @@ def report(uid):
     return jsonify({"ok": True})
 
 
-def signer():
-    return URLSafeTimedSerializer(current_app.config["SECRET_KEY"], salt="reset")
+CODES = {}  # البريد -> (بصمة الرمز، وقت الانتهاء، المحاولات) في ذاكرة الخادم
+
+
+def digest(code):
+    return hashlib.sha256(code.encode()).hexdigest()
 
 
 @extras.get("/reset")
@@ -114,33 +119,36 @@ def forgot():
     user = User.query.filter_by(email=email).first()
     if user and time.time() - SENT.get(email, 0) > 120:
         SENT[email] = time.time()
-        # الرابط من إعدادات الخادم لا من ترويسة الطلب
-        base = os.environ.get("RENDER_EXTERNAL_URL", "http://127.0.0.1:5000")
-        token = signer().dumps([user.id, user.password_hash[-16:]])
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        CODES[email] = (digest(code), time.time() + 600, 0)
         message = {"sender": {"email": sender, "name": "fanec"}, "to": [{"email": email}],
-                   "subject": "استعادة كلمة المرور",
-                   "textContent": f"افتح الرابط خلال 30 دقيقة:\n{base}/reset#{token}"}
+                   "subject": "رمز تأكيد fanec",
+                   "textContent": f"رمز التأكيد: {code}\nصالح لمدة 10 دقائق. إن لم تطلبه فتجاهل هذه الرسالة."}
         req = urllib.request.Request("https://api.brevo.com/v3/smtp/email", json.dumps(message).encode(),
                                      {"api-key": key, "Content-Type": "application/json"})
         try:
             urllib.request.urlopen(req, timeout=10).close()
         except OSError:
             current_app.logger.exception("mail failed")
-    return jsonify({"message": "إن كان البريد مسجلاً فسيصلك رابط"})
+    return jsonify({"message": "إن كان البريد مسجلاً فسيصلك رمز من 6 أرقام"})
 
 
 @extras.post("/api/reset")
 def reset():
     if not request.is_json:
         abort(415)
-    password = str((request.get_json(silent=True) or {}).get("password") or "")
-    try:
-        uid, tail = signer().loads(body("token", 500), max_age=1800)
-    except (BadData, ValueError):
-        uid, tail = 0, ""
-    user = db.session.get(User, uid)
-    if not user or user.password_hash[-16:] != tail or len(password) < 8:
-        return jsonify({"error": "الرابط منتهٍ أو كلمة المرور أقصر من 8 أحرف"}), 400
+    data = request.get_json(silent=True) or {}
+    email, code = body("email", 200).lower(), body("code", 6)
+    password = str(data.get("password") or "")
+    if len(password) < 8:
+        return jsonify({"error": "كلمة المرور 8 أحرف على الأقل"}), 400
+    saved, expires, tries = CODES.get(email, ("", 0, 0))
+    user = User.query.filter_by(email=email).first()
+    if not user or time.time() > expires or tries >= 5 or not hmac.compare_digest(saved, digest(code)):
+        if saved:
+            CODES[email] = (saved, expires, tries + 1)
+        return jsonify({"error": "الرمز خاطئ أو منتهٍ"}), 400
+    CODES.pop(email, None)
     user.password_hash = generate_password_hash(password)
     db.session.commit()
     FAILS.pop(user.email, None)

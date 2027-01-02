@@ -2,17 +2,27 @@
 <html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>fanec — استعادة كلمة المرور</title><link rel="stylesheet" href="/static/css/style.css"><link rel="stylesheet" href="/static/css/glass.css"></head>
 <body><div class="glass-card" style="max-width:420px;margin:60px auto;padding:20px;text-align:center">
-<h2>استعادة كلمة المرور</h2><form id="f"><input id="v" required style="width:100%;padding:12px;margin:12px 0">
-<button class="btn-gold">متابعة</button></form><p id="msg"></p><a href="/login">العودة لتسجيل الدخول</a></div>
+<h2>استعادة كلمة المرور</h2>
+<form id="f">
+<input id="email" type="email" required placeholder="بريدك الإلكتروني" style="width:100%;padding:12px;margin:8px 0">
+<div id="step2" hidden>
+<input id="code" inputmode="numeric" maxlength="6" placeholder="رمز التأكيد" autocomplete="one-time-code" style="width:100%;padding:12px;margin:8px 0">
+<input id="password" type="password" placeholder="كلمة المرور الجديدة (8 أحرف على الأقل)" style="width:100%;padding:12px;margin:8px 0">
+</div>
+<button id="go" class="btn-gold">إرسال الرمز</button></form><p id="msg"></p><a href="/login">العودة لتسجيل الدخول</a></div>
 <script>
-const token = location.hash.slice(1), v = document.getElementById("v"), msg = document.getElementById("msg");
-v.type = token ? "password" : "email";
-v.placeholder = token ? "كلمة المرور الجديدة" : "بريدك الإلكتروني";
-document.getElementById("f").onsubmit = async (e) => {
+const $ = (id) => document.getElementById(id);
+$("f").onsubmit = async (e) => {
   e.preventDefault();
-  const res = await fetch(token ? "/api/reset" : "/api/forgot", {method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify(token ? {token, password: v.value} : {email: v.value})});
+  const sent = !$("step2").hidden;
+  const res = await fetch(sent ? "/api/reset" : "/api/forgot", {method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({email: $("email").value, code: $("code").value.trim(), password: $("password").value})});
   const data = await res.json().catch(() => ({}));
-  msg.textContent = data.message || data.error || "تعذّرت العملية";
+  $("msg").textContent = data.message || data.error || "تعذّرت العملية";
+  if (res.ok && !sent) {
+    $("step2").hidden = false;
+    $("email").readOnly = true;
+    $("go").textContent = "تغيير كلمة المرور";
+  }
 };
 </script></body></html>
