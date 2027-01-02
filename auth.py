@@ -37,11 +37,14 @@ def register():
     password = str(data.get("password") or "")
     if not name or "@" in name or len(name) > 120 or "@" not in email or len(email) > 200:
         return jsonify({"error": "تحقق من الاسم والبريد الإلكتروني"}), 400
+    gender = data.get("gender")
+    if gender not in ("male", "female"):
+        return jsonify({"error": "حدد الجنس: ذكر أو أنثى"}), 400
     if len(password) < 8:
         return jsonify({"error": "كلمة المرور 8 أحرف على الأقل"}), 400
     if User.query.filter((User.name == name) | (User.email == email)).first():
         return jsonify({"error": "الاسم أو البريد مستخدم"}), 409
-    user = User(name=name, email=email, password_hash=generate_password_hash(password))
+    user = User(name=name, email=email, gender=gender, password_hash=generate_password_hash(password))
     db.session.add(user)
     db.session.commit()
     return start_session(user, 201)

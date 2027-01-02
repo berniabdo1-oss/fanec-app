@@ -30,6 +30,12 @@ app.register_blueprint(social)
 Migrate(app, db)
 
 
+@app.context_processor
+def theme():
+    user = current_user()
+    return {"theme": "theme-male" if user and user.gender == "male" else ""}
+
+
 @app.route("/")
 def index():
     if not current_user():

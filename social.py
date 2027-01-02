@@ -93,8 +93,10 @@ def my_profile():
             for k, v in images.items():
                 setattr(m, k, v)
             db.session.add(m)
+        if data.get("gender") in ("male", "female"):
+            g.user.gender = data["gender"]
         db.session.commit()
-    return jsonify(profile_data(g.user.id))
+    return jsonify({**profile_data(g.user.id), "gender": g.user.gender})
 
 
 @social.get("/api/users/<path:name>/avatar")

@@ -1,6 +1,6 @@
 :root{
   --bg:#7E4458; --app-bg:radial-gradient(circle at 12% 8%,rgba(230,206,215,.55) 0,transparent 42%),radial-gradient(circle at 90% 92%,rgba(230,206,215,.45) 0,transparent 45%),#7E4458; --bg-glow:none;
-  --glass:rgba(255,255,255,.14); --glass-strong:rgba(74,36,50,.82); --glass-hover:rgba(255,255,255,.22);
+  --glass:rgba(255,255,255,.14); --glass-strong:rgba(var(--shade, 74, 36, 50),.82); --glass-hover:rgba(255,255,255,.22);
   --text:#fff; --muted:rgba(255,255,255,.72);
   --gold:#E6CED7; --gold-bright:#f6eaef; --amber:#d3a9b8;
   --border:rgba(255,255,255,.24); --border-soft:rgba(255,255,255,.16);
@@ -9,7 +9,7 @@
 body,#userPage{color:var(--text);background:var(--app-bg) !important;background-attachment:fixed !important}
 body{min-height:100dvh}
 .topbar{border:1px solid var(--border);border-radius:22px;margin:8px;background:var(--glass);backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur)}
-.mobile-bottom-nav{left:14px !important;right:14px !important;bottom:12px !important;width:auto !important;border:1px solid var(--border) !important;border-radius:22px !important;background:rgba(74,36,50,.55) !important;backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--shadow)}
+.mobile-bottom-nav{left:14px !important;right:14px !important;bottom:12px !important;width:auto !important;border:1px solid var(--border) !important;border-radius:22px !important;background:rgba(var(--shade, 74, 36, 50),.55) !important;backdrop-filter:var(--blur);-webkit-backdrop-filter:var(--blur);box-shadow:var(--shadow)}
 input,textarea,select{background-color:rgba(255,255,255,.09);color:#fff;border-radius:14px}
 select option{background:#5a2f40}
 button{border-radius:14px}
@@ -27,3 +27,24 @@ button{border-radius:14px}
 .profile-identity{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
 .profile-identity .bio-row{display:flex;align-items:center;justify-content:center;gap:8px}
 ::placeholder{color:rgba(255,255,255,.75) !important}
+
+/* مظهر الذكور: أزرق فاتح ونص داكن */
+html.theme-male{
+  --shade:255,255,255;
+  --bg:#DBEAFE; --app-bg:radial-gradient(circle at 12% 8%,#BFDBFE 0,transparent 45%),radial-gradient(circle at 90% 92%,#BFDBFE 0,transparent 50%),#DBEAFE;
+  --glass:rgba(255,255,255,.55); --glass-strong:rgba(255,255,255,.94); --glass-hover:rgba(255,255,255,.8);
+  --text:#10233f; --muted:#3f5675;
+  --gold:#1d4ed8; --gold-bright:#1e40af; --amber:#2563eb;
+  --border:rgba(29,78,216,.22); --border-soft:rgba(29,78,216,.14);
+  --shadow:0 12px 30px rgba(30,64,175,.14);
+}
+.theme-male :where(body *){color:var(--text)}
+.theme-male :is(.btn-gold,.tab.active,.tab-btn.active,.profile-tab.active,.avatar){color:#fff !important}
+.theme-male :is(.btn-gold,.tab.active,.profile-tab.active) *{color:#fff}
+.theme-male :is(.cover-icon-btn,.avatar-edge-btn,#editBioIconBtn,.profile-avatar-big,#profileBarInput,.profile-bar-input){background:#fff !important;color:var(--text)}
+.theme-male :is(input,textarea,select){background-color:#fff;color:var(--text)}
+.theme-male select option{background:#fff}
+.theme-male ::placeholder{color:#5b7090 !important}
+.theme-male .profile-cover{background:linear-gradient(120deg,#BFDBFE,#93C5FD)}
+.theme-male :is(.fennec-svg-logo){filter:brightness(0) opacity(.6)}
+.theme-male .profile-composer-trigger{background:#fff !important;color:var(--muted) !important}

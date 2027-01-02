@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" class="{{ theme }}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -60,6 +60,10 @@
           <label for="regPassword">كلمة المرور</label>
           <input type="password" id="regPassword" placeholder="أنشئ كلمة مرور" required />
         </div>
+        <div class="field">
+          <label for="regGender">الجنس</label>
+          <select id="regGender" required><option value="" disabled selected>اختر</option><option value="female">أنثى</option><option value="male">ذكر</option></select>
+        </div>
         <button type="submit" id="submitRegisterBtn" class="btn-gold">إنشاء الحساب الآن</button>
       </form>
 
@@ -110,6 +114,10 @@
 
       const val = (id) => document.getElementById(id).value;
 
+      document.getElementById("regGender").addEventListener("change", (e) => {
+        document.documentElement.classList.toggle("theme-male", e.target.value === "male");
+      });
+
       loginForm.addEventListener("submit", (e) => {
         e.preventDefault();
         send("/api/login", { identifier: val("loginEmail"), password: val("loginPassword") });
@@ -117,7 +125,7 @@
 
       registerForm.addEventListener("submit", (e) => {
         e.preventDefault();
-        send("/api/register", { name: val("regFullName"), email: val("regEmail"), password: val("regPassword") });
+        send("/api/register", { name: val("regFullName"), email: val("regEmail"), password: val("regPassword"), gender: val("regGender") });
       });
     });
   </script>

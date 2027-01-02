@@ -10,6 +10,7 @@ class User(db.Model):
     name = db.Column(db.String(120), unique=True, nullable=False)
     email = db.Column(db.String(200), unique=True, nullable=False)
     password_hash = db.Column(db.String(256), nullable=False)
+    gender = db.Column(db.String(6), nullable=False, default="", server_default="")
 
     def to_dict(self):
         return {"name": self.name, "email": self.email}

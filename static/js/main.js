@@ -1308,11 +1308,17 @@ document.addEventListener("DOMContentLoaded", () => {
   pickImage($("avatarFileInput"), 320, "avatar", "تم حفظ الصورة الشخصية");
   pickImage($("coverFileInput"), 1100, "cover", "تم حفظ صورة الغلاف");
 
+  $("setGender")?.addEventListener("change", (e) => {
+    document.documentElement.classList.toggle("theme-male", e.target.value === "male");
+    saveProfile({ gender: e.target.value }, "تم تغيير لون الواجهة");
+  });
+
   async function loadMyProfile() {
     try {
       const res = await fetch("/api/me/profile");
       if (!res.ok) return;
       Object.assign(currentUser, await res.json());
+      if ($("setGender")) $("setGender").value = currentUser.gender || "";
       renderAvatars();
       renderPosts();
       const section = location.hash.slice(1);

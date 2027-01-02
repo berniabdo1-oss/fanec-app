@@ -2,8 +2,8 @@
   --bg: #0f0d0a;
   --bg-glow: radial-gradient(circle at 15% 10%, rgba(255, 255, 255, 0.14), transparent 38%),
              radial-gradient(circle at 85% 85%, rgba(194, 120, 62, 0.12), transparent 42%);
-  --glass: rgba(74, 36, 50, 0.76);
-  --glass-strong: rgba(74, 36, 50, 0.9);
+  --glass: rgba(var(--shade, 74, 36, 50), 0.76);
+  --glass-strong: rgba(var(--shade, 74, 36, 50), 0.9);
   --glass-hover: rgba(255, 255, 255, 0.12);
   --text: #f5efe6;
   --muted: #b8aa96;
@@ -237,7 +237,7 @@ body {
   min-width: 104px;
   height: 142px;
   border-radius: 14px;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.24), rgba(74, 36, 50, 0.95));
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.24), rgba(var(--shade, 74, 36, 50), 0.95));
   border: 1px solid var(--border);
   padding: 12px 10px;
   display: flex;

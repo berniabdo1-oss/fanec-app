@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" class="{{ theme }}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -312,6 +312,10 @@
 
           <div id="stab-profile" class="stab-panel hidden">
             <h3 style="margin-bottom:10px;">الملف الشخصي</h3>
+            <div class="field">
+              <label for="setGender">الجنس (يحدد لون الواجهة)</label>
+              <select id="setGender"><option value="" disabled selected>اختر</option><option value="female">أنثى</option><option value="male">ذكر</option></select>
+            </div>
             <div class="field">
               <label for="setBio">النبذة التعريفية (Bio)</label>
               <textarea id="setBio" rows="3"></textarea>
