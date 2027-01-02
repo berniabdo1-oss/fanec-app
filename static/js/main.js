@@ -151,10 +151,7 @@ document.addEventListener("DOMContentLoaded", () => {
     { id: "g-devs", name: "مطورو الويب والتطبيقات", privacy: "private", desc: "مشاركة المشاريع البرمجية والحلول.", joined: false }
   ];
 
-  let notifications = [
-    { id: 1, text: "تفاعلت سارة مع منشورك", time: "منذ 5 دقائق", unread: true },
-    { id: 2, text: "أضاف كريم رداً على تعليقك", time: "منذ 20 دقيقة", unread: true }
-  ];
+  let notifications = [];
 
   const chatThreads = {};
 
@@ -963,6 +960,7 @@ document.addEventListener("DOMContentLoaded", () => {
           text
         });
         renderPosts();
+        persistPost(post, "comments", { text, parent: comment.id.slice(4) });
       });
     });
 
@@ -984,6 +982,7 @@ document.addEventListener("DOMContentLoaded", () => {
         const updated = prompt("تعديل التعليق:", comment.text);
         if (updated && updated.trim()) {
           comment.text = updated.trim();
+          sendComment(comment, "", { text: comment.text });
           renderPosts();
           showToast("تم تعديل التعليق");
         }
@@ -994,6 +993,8 @@ document.addEventListener("DOMContentLoaded", () => {
       btn.addEventListener("click", () => {
         const post = posts.find((p) => p.id === btn.dataset.postId);
         if (!post) return;
+        const target = post.comments.find((c) => c.id === btn.dataset.commentId);
+        if (target) sendComment(target, "/delete", {});
         post.comments = post.comments.filter((c) => c.id !== btn.dataset.commentId);
         renderPosts();
         showToast("تم حذف التعليق");
@@ -1313,6 +1314,38 @@ document.addEventListener("DOMContentLoaded", () => {
     saveProfile({ gender: e.target.value }, "تم تغيير لون الواجهة");
   });
 
+  async function sendComment(comment, suffix, data) {
+    if (!String(comment.id).startsWith("dbc-")) return;
+    const res = await fetch(`/api/comments/${comment.id.slice(4)}${suffix}`, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data)
+    }).catch(() => null);
+    if (!res?.ok) showToast("غير مسموح أو تعذّر الحفظ");
+    await loadPostsFromBackend();
+  }
+
+  // الإشعارات من الخادم، وحالة القراءة محفوظة في هذا المتصفح
+  const readKey = () => `fanec_read_${currentUser.name}`;
+  function readIds() {
+    try { return JSON.parse(localStorage.getItem(readKey())) || []; } catch (_) { return []; }
+  }
+  async function loadNotifications() {
+    const res = await fetch("/api/notifications").catch(() => null);
+    if (!res?.ok) return;
+    const seen = readIds();
+    notifications = (await res.json()).notifications.map((n) => ({ ...n, time: " ", unread: !seen.includes(n.id) }));
+    renderNotificationsPage();
+  }
+
+  $("changePasswordBtn")?.addEventListener("click", async () => {
+    const res = await fetch("/api/me/password", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ current: $("setCurrentPassword").value, new: $("setNewPassword").value })
+    }).catch(() => null);
+    if (!res?.ok) return showToast((await res?.json().catch(() => null))?.error || "تعذّر التغيير");
+    $("setCurrentPassword").value = $("setNewPassword").value = "";
+    showToast("تم تغيير كلمة المرور");
+  });
+
   async function loadMyProfile() {
     try {
       const res = await fetch("/api/me/profile");
@@ -1498,6 +1531,7 @@ document.addEventListener("DOMContentLoaded", () => {
           const target = notifications.find((x) => String(x.id) === item.dataset.notifId);
           if (target) {
             target.unread = false;
+            try { localStorage.setItem(readKey(), JSON.stringify([...readIds(), target.id])); } catch (_) {}
             renderNotificationsPage();
           }
         });
@@ -1691,6 +1725,8 @@ document.addEventListener("DOMContentLoaded", () => {
   if (["reels", "notifications", "chat", "profile", "settings"].includes(startSection)) switchSection(startSection);
   loadMyProfile();
   loadFriends();
+  loadNotifications();
+  setInterval(loadNotifications, 30000);
   setInterval(() => {
     if (document.hidden) return;
     loadFriends();

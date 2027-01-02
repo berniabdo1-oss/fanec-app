@@ -27,6 +27,7 @@ class Comment(db.Model):
     post_id = db.Column(db.Integer, db.ForeignKey("posts.id"), nullable=False, index=True)
     user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     text = db.Column(db.String(1000), nullable=False)
+    parent_id = db.Column(db.Integer)
 
 
 KINDS = ("like", "love", "care", "haha", "wow", "sad")
@@ -50,9 +51,14 @@ def enrich(posts):
             ids[r.post_id]["userReaction"] = r.kind
     rows = db.session.query(Comment, User).join(User, User.id == Comment.user_id).filter(
         Comment.post_id.in_(ids)).order_by(Comment.id)
+    top = {}
     for c, u in rows:
-        ids[c.post_id]["comments"].append(
-            {"id": f"dbc-{c.id}", "author": u.name, "text": c.text, "replies": []})
+        item = {"id": f"dbc-{c.id}", "author": u.name, "text": c.text, "replies": []}
+        if c.parent_id in top:
+            top[c.parent_id]["replies"].append(item)
+        else:
+            top[c.id] = item
+            ids[c.post_id]["comments"].append(item)
     have = dict(db.session.query(User.name, db.func.length(Media.avatar)).join(
         Media, Media.user_id == User.id).filter(Media.avatar != ""))
     for p in posts:
@@ -236,7 +242,13 @@ def comment(pid):
     text = body("text", 1000)
     if not text:
         abort(400)
-    db.session.add(Comment(post_id=pid, user_id=g.user.id, text=text))
+    parent = (request.get_json(silent=True) or {}).get("parent")
+    if parent is not None:
+        row = db.session.get(Comment, int(parent)) if str(parent).isdigit() else None
+        if not row or row.post_id != pid or row.parent_id:
+            abort(400)
+        parent = row.id
+    db.session.add(Comment(post_id=pid, user_id=g.user.id, text=text, parent_id=parent))
     db.session.commit()
     return jsonify({"ok": True})
 
@@ -257,3 +269,46 @@ def chat(uid):
         | ((Message.user_id == uid) & (Message.contact_id == f"u{g.user.id}"))
     ).order_by(Message.id.desc()).limit(100).all()
     return jsonify({"messages": [{"mine": m.user_id == g.user.id, "text": m.text} for m in rows[::-1]]})
+
+
+@social.post("/api/comments/<int:cid>")
+@login_required
+def edit_comment(cid):
+    c = db.session.get(Comment, cid) or abort(404)
+    text = body("text", 1000)
+    if c.user_id != g.user.id or not text:
+        abort(403)
+    c.text = text
+    db.session.commit()
+    return jsonify({"ok": True})
+
+
+@social.post("/api/comments/<int:cid>/delete")
+@login_required
+def delete_comment(cid):
+    c = db.session.get(Comment, cid) or abort(404)
+    post = visible_post(c.post_id)
+    if g.user.id != c.user_id and post.author_name != g.user.name:
+        abort(403)
+    Comment.query.filter_by(parent_id=c.id).delete()
+    db.session.delete(c)
+    db.session.commit()
+    return jsonify({"ok": True})
+
+
+@social.get("/api/notifications")
+@login_required
+def notifications():
+    me = g.user
+    items = [{"id": f"f{f.id}", "text": f"أرسل لك {u.name} طلب صداقة"} for f, u in
+             db.session.query(Friendship, User).join(User, User.id == Friendship.sender_id)
+             .filter(Friendship.receiver_id == me.id, Friendship.accepted.is_(False))]
+    mine = [p.id for p in Post.query.filter_by(author_name=me.name)]
+    for c, u in (db.session.query(Comment, User).join(User, User.id == Comment.user_id)
+                 .filter(Comment.post_id.in_(mine), Comment.user_id != me.id)
+                 .order_by(Comment.id.desc()).limit(20)):
+        items.append({"id": f"c{c.id}", "text": f"علّق {u.name} على منشورك: {c.text[:60]}"})
+    for r, u in (db.session.query(Reaction, User).join(User, User.id == Reaction.user_id)
+                 .filter(Reaction.post_id.in_(mine), Reaction.user_id != me.id).limit(20)):
+        items.append({"id": f"r{r.post_id}-{r.user_id}", "text": f"تفاعل {u.name} مع منشورك"})
+    return jsonify({"notifications": items})
